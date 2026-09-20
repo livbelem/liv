@@ -1,0 +1,88 @@
+"use client";
+
+import { useState } from "react";
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@/components/ui/accordion";
+import { PriceTag } from "@/components/store/price-tag";
+import { VariantSelector } from "@/components/store/variant-selector";
+import { ProductGallery } from "@/components/store/product-gallery";
+import type { ProductWithRelations } from "@/lib/database.types";
+
+export function ProductDetail({ product }: { product: ProductWithRelations }) {
+  const colors = Array.from(new Set(product.variants.map((v) => v.color_name)));
+  const firstAvailableColor =
+    colors.find((name) =>
+      product.variants.some((v) => v.color_name === name && v.stock_quantity > 0)
+    ) ?? colors[0];
+
+  const [selectedColor, setSelectedColor] = useState<string | undefined>(
+    firstAvailableColor
+  );
+
+  return (
+    <div className="grid grid-cols-1 gap-10 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <ProductGallery
+          productSlug={product.slug}
+          productName={product.name}
+          images={product.images ?? []}
+          selectedColor={selectedColor}
+        />
+      </div>
+
+      <div className="lg:sticky lg:top-24 lg:h-fit">
+        {product.category && (
+          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+            {product.category.name}
+          </p>
+        )}
+        <h1 className="mt-1 font-heading text-3xl">{product.name}</h1>
+        <PriceTag
+          price={product.base_price}
+          compareAtPrice={product.compare_at_price}
+          size="lg"
+          className="mt-3"
+        />
+
+        {product.description && (
+          <p className="mt-4 text-sm leading-relaxed text-muted-foreground">
+            {product.description}
+          </p>
+        )}
+
+        <div className="mt-6">
+          <VariantSelector
+            productSlug={product.slug}
+            productName={product.name}
+            basePrice={product.base_price}
+            coverImage={product.cover_image}
+            variants={product.variants}
+            selectedColor={selectedColor}
+            onSelectColor={setSelectedColor}
+          />
+        </div>
+
+        <Accordion type="single" collapsible className="mt-8">
+          <AccordionItem value="details">
+            <AccordionTrigger>Detalhes do produto</AccordionTrigger>
+            <AccordionContent>
+              Peça LIV Moda Casual — o básico que acompanha você. Consulte a
+              tabela de medidas antes de comprar.
+            </AccordionContent>
+          </AccordionItem>
+          <AccordionItem value="shipping">
+            <AccordionTrigger>Entrega e trocas</AccordionTrigger>
+            <AccordionContent>
+              Frete grátis para compras acima de R$ 299. Trocas gratuitas em
+              até 30 dias após o recebimento.
+            </AccordionContent>
+          </AccordionItem>
+        </Accordion>
+      </div>
+    </div>
+  );
+}
