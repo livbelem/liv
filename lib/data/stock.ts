@@ -33,6 +33,24 @@ interface LowStockRow {
   product: { name: string; slug: string } | null;
 }
 
+export interface InventoryVariant {
+  id: string;
+  size: string;
+  color_name: string;
+  color_hex: string | null;
+  stock_quantity: number;
+  low_stock_threshold: number;
+}
+
+export interface InventoryProduct {
+  id: string;
+  name: string;
+  slug: string;
+  category: { name: string } | null;
+  variants: InventoryVariant[];
+  images: { url: string; color_name: string | null }[];
+}
+
 export async function getStockMovements(limit = 100) {
   if (!isSupabaseConfigured()) return [];
   const supabase = await createClient();
@@ -75,4 +93,20 @@ export async function getLowStockVariants() {
 
   if (error) throw error;
   return (data ?? []).filter((v) => v.stock_quantity <= v.low_stock_threshold);
+}
+
+export async function getInventoryOverview(): Promise<InventoryProduct[]> {
+  if (!isSupabaseConfigured()) return [];
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("products")
+    .select(
+      "id, name, slug, category:categories(name), variants:product_variants(id, size, color_name, color_hex, stock_quantity, low_stock_threshold), images:product_images(url, color_name)"
+    )
+    .neq("status", "archived")
+    .order("name")
+    .returns<InventoryProduct[]>();
+
+  if (error) throw error;
+  return data ?? [];
 }
