@@ -13,6 +13,7 @@ export function VariantSelector({
   productName,
   basePrice,
   coverImage,
+  colorImages,
   variants,
   selectedColor,
   onSelectColor,
@@ -21,6 +22,7 @@ export function VariantSelector({
   productName: string;
   basePrice: number;
   coverImage: string | null;
+  colorImages: Record<string, string>;
   variants: ProductVariant[];
   selectedColor: string | undefined;
   onSelectColor: (color: string) => void;
@@ -65,7 +67,7 @@ export function VariantSelector({
         colorName: selectedVariant.color_name,
         colorHex: selectedVariant.color_hex,
         unitPrice: selectedVariant.price_override ?? basePrice,
-        image: coverImage,
+        image: colorImages[selectedVariant.color_name] ?? coverImage,
         stockQuantity: selectedVariant.stock_quantity,
       },
       quantity

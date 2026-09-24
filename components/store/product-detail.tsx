@@ -23,6 +23,13 @@ export function ProductDetail({ product }: { product: ProductWithRelations }) {
     firstAvailableColor
   );
 
+  const colorImages: Record<string, string> = {};
+  for (const img of [...(product.images ?? [])].sort((a, b) => a.position - b.position)) {
+    if (img.color_name && !(img.color_name in colorImages)) {
+      colorImages[img.color_name] = img.url;
+    }
+  }
+
   return (
     <div className="grid grid-cols-1 gap-10 lg:grid-cols-2">
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -60,6 +67,7 @@ export function ProductDetail({ product }: { product: ProductWithRelations }) {
             productName={product.name}
             basePrice={product.base_price}
             coverImage={product.cover_image}
+            colorImages={colorImages}
             variants={product.variants}
             selectedColor={selectedColor}
             onSelectColor={setSelectedColor}

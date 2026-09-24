@@ -10,7 +10,7 @@ import {
   SheetFooter,
 } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
-import { ImagePlaceholder } from "./image-placeholder";
+import { CartItemImage, CartItemVariant } from "./cart-item-image";
 import { useCart, cartSubtotal } from "@/store/cart";
 import { formatBRL } from "@/lib/format";
 
@@ -43,18 +43,23 @@ export function CartDrawer() {
               <ul className="space-y-5">
                 {items.map((item) => (
                   <li key={item.variantId} className="flex gap-3">
-                    <div className="relative size-20 shrink-0 overflow-hidden rounded-md bg-muted">
-                      <ImagePlaceholder seed={item.productSlug} className="h-full w-full" />
-                    </div>
+                    <CartItemImage
+                      image={item.image}
+                      seed={item.productSlug}
+                      alt={item.productName}
+                      className="size-24"
+                    />
                     <div className="flex flex-1 flex-col justify-between">
                       <div className="flex items-start justify-between gap-2">
                         <div>
                           <p className="text-sm font-medium leading-tight">
                             {item.productName}
                           </p>
-                          <p className="text-xs text-muted-foreground">
-                            {item.size} · {item.colorName}
-                          </p>
+                          <CartItemVariant
+                            size={item.size}
+                            colorName={item.colorName}
+                            colorHex={item.colorHex}
+                          />
                         </div>
                         <button
                           onClick={() => removeItem(item.variantId)}

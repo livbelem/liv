@@ -18,7 +18,11 @@ import {
 import { cn } from "@/lib/utils";
 import { SIZE_OPTIONS, type ProductInput } from "@/lib/validations/product";
 import { ColorPhotoList } from "@/components/admin/color-photo-list";
-import { createProduct, updateProduct } from "@/app/admin/(dashboard)/produtos/actions";
+import {
+  createProduct,
+  updateProduct,
+  saveColorPhotos,
+} from "@/app/admin/(dashboard)/produtos/actions";
 import type { Category } from "@/lib/database.types";
 
 interface ColorState {
@@ -91,6 +95,24 @@ export function ProductForm({
 
   function updateColor(index: number, patch: Partial<ColorState>) {
     setColors((prev) => prev.map((c, i) => (i === index ? { ...c, ...patch } : c)));
+  }
+
+  async function handlePhotosChange(index: number, photos: string[]) {
+    updateColor(index, { photos });
+    if (!productId) return;
+
+    const colorName = colors[index]?.name ?? "";
+    if (!colorName.trim()) {
+      toast.error("Dê um nome à cor para que as fotos sejam salvas.");
+      return;
+    }
+
+    const result = await saveColorPhotos(productId, colorName, photos);
+    if (!result.ok) {
+      toast.error(result.error ?? "Não foi possível salvar as fotos.");
+      return;
+    }
+    toast.success("Fotos salvas.");
   }
 
   function removeColor(index: number) {
@@ -275,6 +297,11 @@ export function ProductForm({
               Cada cor pode ter suas próprias fotos — são elas que aparecem quando o
               cliente escolhe a cor na loja.
             </p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              {productId
+                ? "As fotos são salvas automaticamente ao enviar ou remover."
+                : "As fotos só ficam salvas depois de clicar em Salvar produto."}
+            </p>
           </div>
           <Button type="button" variant="secondary" size="sm" onClick={addColor}>
             <Plus className="size-4" /> Cor
@@ -311,7 +338,7 @@ export function ProductForm({
               <div className="flex-1">
                 <ColorPhotoList
                   photos={color.photos}
-                  onChange={(photos) => updateColor(index, { photos })}
+                  onChange={(photos) => handlePhotosChange(index, photos)}
                   pathPrefix={slug || "produto-temp"}
                 />
               </div>

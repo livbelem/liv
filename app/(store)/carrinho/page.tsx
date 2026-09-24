@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { Minus, Plus, X, ShoppingBag } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { ImagePlaceholder } from "@/components/store/image-placeholder";
+import { CartItemImage, CartItemVariant } from "@/components/store/cart-item-image";
 import { useCart, cartSubtotal } from "@/store/cart";
 import { formatBRL } from "@/lib/format";
 
@@ -34,9 +34,12 @@ export default function CartPage() {
         <ul className="divide-y divide-border">
           {items.map((item) => (
             <li key={item.variantId} className="flex gap-4 py-5">
-              <div className="relative size-24 shrink-0 overflow-hidden rounded-md bg-muted sm:size-28">
-                <ImagePlaceholder seed={item.productSlug} className="h-full w-full" />
-              </div>
+              <CartItemImage
+                image={item.image}
+                seed={item.productSlug}
+                alt={item.productName}
+                className="size-24 sm:size-28"
+              />
               <div className="flex flex-1 flex-col justify-between">
                 <div className="flex items-start justify-between gap-3">
                   <div>
@@ -46,9 +49,11 @@ export default function CartPage() {
                     >
                       {item.productName}
                     </Link>
-                    <p className="text-xs text-muted-foreground">
-                      {item.size} · {item.colorName}
-                    </p>
+                    <CartItemVariant
+                      size={item.size}
+                      colorName={item.colorName}
+                      colorHex={item.colorHex}
+                    />
                   </div>
                   <button
                     onClick={() => removeItem(item.variantId)}
