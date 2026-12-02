@@ -19,6 +19,7 @@ export const purchaseItemSchema = z.object({
 export const purchaseSchema = z.object({
   supplierId: z.string().uuid().optional().nullable(),
   notes: z.string().optional(),
+  paymentDueDate: z.string().optional(),
   items: z.array(purchaseItemSchema).min(1, "Adicione ao menos um item"),
 });
 

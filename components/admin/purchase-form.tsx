@@ -55,6 +55,7 @@ export function PurchaseForm({
     defaultValues: {
       supplierId: null,
       notes: "",
+      paymentDueDate: "",
       items: [{ variantId: "", quantity: 1, unitCost: 0 }],
     },
   });
@@ -107,6 +108,22 @@ export function PurchaseForm({
                     ))}
                   </SelectContent>
                 </Select>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+          <FormField
+            control={form.control}
+            name="paymentDueDate"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Vencimento do pagamento</FormLabel>
+                <FormControl>
+                  <Input type="date" {...field} value={field.value ?? ""} />
+                </FormControl>
+                <p className="text-xs text-muted-foreground">
+                  A compra vira uma conta a pagar no Financeiro. Em branco = vence hoje.
+                </p>
                 <FormMessage />
               </FormItem>
             )}

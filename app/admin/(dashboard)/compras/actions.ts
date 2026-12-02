@@ -28,6 +28,7 @@ export async function createPurchase(input: PurchaseInput): Promise<ActionResult
     .insert({
       supplier_id: parsed.data.supplierId || null,
       notes: parsed.data.notes || null,
+      payment_due_date: parsed.data.paymentDueDate || null,
       total,
       created_by: user?.id,
     })

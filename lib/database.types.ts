@@ -30,6 +30,10 @@ export type StockMovementType =
   | "ajuste"
   | "devolucao";
 export type ProfileRole = "admin" | "customer";
+export type FinancialKind = "receber" | "pagar";
+export type FinancialStatus = "open" | "paid" | "cancelled";
+export type FinancialOrigin = "manual" | "order" | "purchase" | "mp_fee";
+export type FinancialCategoryKind = "receita" | "despesa";
 
 export interface ShippingAddress {
   cep: string;
@@ -170,6 +174,7 @@ export interface Database {
           created_by: string | null;
           created_at: string;
           received_at: string | null;
+          payment_due_date: string | null;
         };
         Insert: {
           id?: string;
@@ -180,6 +185,7 @@ export interface Database {
           created_by?: string | null;
           created_at?: string;
           received_at?: string | null;
+          payment_due_date?: string | null;
         };
         Update: Partial<Database["public"]["Tables"]["purchases"]["Insert"]>;
         Relationships: [];
@@ -245,6 +251,9 @@ export interface Database {
           payment_method: string | null;
           mp_preference_id: string | null;
           mp_payment_id: string | null;
+          mp_fee: number | null;
+          mp_net_amount: number | null;
+          mp_release_date: string | null;
           subtotal: number;
           shipping_cost: number;
           total: number;
@@ -262,6 +271,9 @@ export interface Database {
           payment_method?: string | null;
           mp_preference_id?: string | null;
           mp_payment_id?: string | null;
+          mp_fee?: number | null;
+          mp_net_amount?: number | null;
+          mp_release_date?: string | null;
           subtotal: number;
           shipping_cost?: number;
           total: number;
@@ -294,6 +306,70 @@ export interface Database {
         };
         Update: Partial<
           Database["public"]["Tables"]["order_items"]["Insert"]
+        >;
+        Relationships: [];
+      };
+      financial_categories: {
+        Row: {
+          id: string;
+          name: string;
+          kind: FinancialCategoryKind;
+          is_system: boolean;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          name: string;
+          kind: FinancialCategoryKind;
+          is_system?: boolean;
+          created_at?: string;
+        };
+        Update: Partial<
+          Database["public"]["Tables"]["financial_categories"]["Insert"]
+        >;
+        Relationships: [];
+      };
+      financial_entries: {
+        Row: {
+          id: string;
+          kind: FinancialKind;
+          description: string;
+          category_id: string | null;
+          amount: number;
+          due_date: string;
+          paid_at: string | null;
+          status: FinancialStatus;
+          origin: FinancialOrigin;
+          reference_id: string | null;
+          counterparty: string | null;
+          notes: string | null;
+          installment_group_id: string | null;
+          installment_number: number | null;
+          installment_total: number | null;
+          created_by: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          kind: FinancialKind;
+          description: string;
+          category_id?: string | null;
+          amount: number;
+          due_date: string;
+          paid_at?: string | null;
+          status?: FinancialStatus;
+          origin?: FinancialOrigin;
+          reference_id?: string | null;
+          counterparty?: string | null;
+          notes?: string | null;
+          installment_group_id?: string | null;
+          installment_number?: number | null;
+          installment_total?: number | null;
+          created_by?: string | null;
+          created_at?: string;
+        };
+        Update: Partial<
+          Database["public"]["Tables"]["financial_entries"]["Insert"]
         >;
         Relationships: [];
       };
@@ -360,8 +436,15 @@ export interface Database {
           p_order_id: string;
           p_mp_payment_id: string;
           p_payment_method?: string | null;
+          p_fee?: number | null;
+          p_net?: number | null;
+          p_release_date?: string | null;
         };
         Returns: void;
+      };
+      fn_settle_due_entries: {
+        Args: Record<string, never>;
+        Returns: number;
       };
       fn_set_order_payment_status: {
         Args: {
@@ -398,6 +481,10 @@ export type Order = Database["public"]["Tables"]["orders"]["Row"];
 export type OrderItem = Database["public"]["Tables"]["order_items"]["Row"];
 export type Profile = Database["public"]["Tables"]["profiles"]["Row"];
 export type Banner = Database["public"]["Tables"]["banners"]["Row"];
+export type FinancialCategory =
+  Database["public"]["Tables"]["financial_categories"]["Row"];
+export type FinancialEntry =
+  Database["public"]["Tables"]["financial_entries"]["Row"];
 
 export type ProductWithRelations = Product & {
   category: Category | null;

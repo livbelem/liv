@@ -14,6 +14,12 @@ export function formatDate(value: string | Date): string {
   }).format(date);
 }
 
+/** Formata uma data pura (YYYY-MM-DD) sem passar por fuso horário. */
+export function formatISODate(iso: string): string {
+  const [y, m, d] = iso.split("-");
+  return `${d}/${m}/${y}`;
+}
+
 export function formatDateTime(value: string | Date): string {
   const date = typeof value === "string" ? new Date(value) : value;
   return new Intl.DateTimeFormat("pt-BR", {

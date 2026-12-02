@@ -76,10 +76,25 @@ export async function POST(request: NextRequest) {
     const supabase = createAdminClient();
 
     if (payment.status === "approved") {
+      const net = payment.transaction_details?.net_received_amount ?? null;
+      const feeFromDetails = (payment.fee_details ?? [])
+        .filter((f) => f.fee_payer !== "payer")
+        .reduce((sum, f) => sum + (f.amount ?? 0), 0);
+      const feeFromNet =
+        net !== null && payment.transaction_amount
+          ? payment.transaction_amount - net
+          : 0;
+      const fee = feeFromDetails > 0 ? feeFromDetails : Math.max(feeFromNet, 0);
+
       const { error } = await supabase.rpc("fn_confirm_order_payment", {
         p_order_id: orderId,
         p_mp_payment_id: String(payment.id),
         p_payment_method: payment.payment_type_id ?? null,
+        p_fee: fee > 0 ? Math.round(fee * 100) / 100 : null,
+        p_net: net,
+        p_release_date: payment.money_release_date
+          ? payment.money_release_date.slice(0, 10)
+          : null,
       });
       if (error) throw error;
     } else if (payment.status === "rejected" || payment.status === "cancelled") {

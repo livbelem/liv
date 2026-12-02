@@ -10,6 +10,7 @@ import {
   ShoppingCart,
   Users,
   Image as ImageIcon,
+  Wallet,
   LogOut,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -22,6 +23,7 @@ const NAV_ITEMS = [
   { href: "/admin/estoque", label: "Estoque", icon: Boxes },
   { href: "/admin/compras", label: "Compras", icon: Truck },
   { href: "/admin/pedidos", label: "Pedidos", icon: ShoppingCart },
+  { href: "/admin/financeiro", label: "Financeiro", icon: Wallet },
 ];
 
 export function AdminSidebar({ email }: { email?: string }) {
