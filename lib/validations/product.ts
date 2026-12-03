@@ -3,7 +3,9 @@ import { z } from "zod";
 export const SIZE_OPTIONS = ["PP", "P", "M", "G", "GG", "XG"] as const;
 
 export const colorSchema = z.object({
-  name: z.string().min(1, "Informe o nome da cor"),
+  name: z.string().trim().min(1, "Informe o nome da cor"),
+  // nome salvo no banco antes da edição; permite renomear sem perder estoque/histórico
+  originalName: z.string().optional(),
   hex: z.string().min(1),
   photos: z.array(z.string()).default([]),
 });
@@ -14,7 +16,8 @@ export const stockCellSchema = z.object({
   quantity: z.coerce.number().int().nonnegative(),
 });
 
-export const productSchema = z.object({
+export const productSchema = z
+  .object({
   name: z.string().min(2, "Informe o nome do produto"),
   slug: z
     .string()
@@ -29,7 +32,15 @@ export const productSchema = z.object({
   colors: z.array(colorSchema).min(1, "Adicione ao menos uma cor"),
   sizes: z.array(z.string()).min(1, "Selecione ao menos um tamanho"),
   stock: z.array(stockCellSchema),
-});
+})
+  .refine(
+    (d) => new Set(d.colors.map((c) => c.name.toLowerCase())).size === d.colors.length,
+    { message: "Há cores com o mesmo nome: cada cor precisa de um nome diferente.", path: ["colors"] }
+  )
+  .refine((d) => !d.compareAtPrice || d.compareAtPrice > d.basePrice, {
+    message: "O preço antigo precisa ser maior que o preço atual (é ele que aparece riscado).",
+    path: ["compareAtPrice"],
+  });
 
 export type ProductInput = z.infer<typeof productSchema>;
 export type ColorInput = z.infer<typeof colorSchema>;

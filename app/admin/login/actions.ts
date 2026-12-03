@@ -1,6 +1,7 @@
 "use server";
 
 import { createClient } from "@/lib/supabase/server";
+import { getAdminStatus } from "@/lib/auth/admin-status";
 
 export interface LoginResult {
   ok: boolean;
@@ -22,18 +23,14 @@ export async function signIn(email: string, password: string): Promise<LoginResu
     return { ok: false, error: "E-mail ou senha inválidos." };
   }
 
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("role, active")
-    .eq("id", data.user.id)
-    .single();
+  const status = await getAdminStatus(supabase, data.user.id);
 
-  if (profile?.role !== "admin") {
+  if (!status.isAdmin) {
     await supabase.auth.signOut();
     return { ok: false, error: "Esta conta não tem acesso ao painel administrativo." };
   }
 
-  if (!profile.active) {
+  if (!status.active) {
     await supabase.auth.signOut();
     return { ok: false, error: "Este usuário está desativado. Fale com um administrador." };
   }

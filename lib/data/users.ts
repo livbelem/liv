@@ -9,6 +9,9 @@ export interface PanelUser {
   lastSignInAt: string | null;
 }
 
+/** Sinaliza que a migration 0007 (coluna profiles.active) ainda não rodou. */
+export class UsersMigrationPendingError extends Error {}
+
 /** Usuários com acesso ao painel (role = admin), ativos primeiro. */
 export async function getPanelUsers(): Promise<PanelUser[]> {
   const admin = createAdminClient();
@@ -17,6 +20,7 @@ export async function getPanelUsers(): Promise<PanelUser[]> {
     .from("profiles")
     .select("id, full_name, active, created_at")
     .eq("role", "admin");
+  if (error?.code === "42703") throw new UsersMigrationPendingError(error.message);
   if (error) throw new Error(error.message);
 
   const { data: authData, error: authError } = await admin.auth.admin.listUsers({

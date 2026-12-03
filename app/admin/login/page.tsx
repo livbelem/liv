@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/is-configured";
+import { getAdminStatus } from "@/lib/auth/admin-status";
 import { LoginForm } from "./login-form";
 
 const ERRORS: Record<string, string> = {
@@ -24,12 +25,8 @@ export default async function AdminLoginPage({
       data: { user },
     } = await supabase.auth.getUser();
     if (user) {
-      const { data: profile } = await supabase
-        .from("profiles")
-        .select("role, active")
-        .eq("id", user.id)
-        .single();
-      if (profile?.role === "admin" && profile.active) redirect(safeNext);
+      const status = await getAdminStatus(supabase, user.id);
+      if (status.isAdmin && status.active) redirect(safeNext);
     }
   }
 

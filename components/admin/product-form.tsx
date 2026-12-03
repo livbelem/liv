@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Trash2, Plus } from "lucide-react";
+import { Trash2, Plus, Settings2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -18,6 +18,7 @@ import {
 import { cn } from "@/lib/utils";
 import { SIZE_OPTIONS, type ProductInput } from "@/lib/validations/product";
 import { ColorPhotoList } from "@/components/admin/color-photo-list";
+import { CategoryManagerDialog } from "@/components/admin/category-manager-dialog";
 import {
   createProduct,
   updateProduct,
@@ -26,10 +27,22 @@ import {
 import type { Category } from "@/lib/database.types";
 
 interface ColorState {
+  /** id local e estável: a grade de estoque não se perde ao renomear a cor */
+  key: string;
+  /** nome já salvo no banco (só na edição) */
+  originalName?: string;
   name: string;
   hex: string;
   photos: string[];
 }
+
+let colorKeySeq = 0;
+function newColorKey() {
+  colorKeySeq += 1;
+  return `c${colorKeySeq}-${Date.now()}`;
+}
+
+const NO_CATEGORY = "none";
 
 function slugify(value: string) {
   return value
@@ -41,7 +54,7 @@ function slugify(value: string) {
 }
 
 export function ProductForm({
-  categories,
+  categories: initialCategories,
   productId,
   defaultValues,
 }: {
@@ -50,6 +63,8 @@ export function ProductForm({
   defaultValues?: ProductInput;
 }) {
   const router = useRouter();
+  const [categories, setCategories] = useState(initialCategories);
+  const [categoryDialogOpen, setCategoryDialogOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -73,13 +88,23 @@ export function ProductForm({
   );
 
   const [colors, setColors] = useState<ColorState[]>(
-    defaultValues?.colors.map((c) => ({ name: c.name, hex: c.hex, photos: c.photos })) ?? []
+    () =>
+      defaultValues?.colors.map((c) => ({
+        key: newColorKey(),
+        originalName: c.name,
+        name: c.name,
+        hex: c.hex,
+        photos: c.photos,
+      })) ?? []
   );
   const [sizes, setSizes] = useState<string[]>(defaultValues?.sizes ?? []);
-  const [stock, setStock] = useState<Record<string, number>>(() => {
-    const map: Record<string, number> = {};
+  // estoque por "tamanho__chaveDaCor"; string para permitir apagar o campo e digitar
+  const [stock, setStock] = useState<Record<string, string>>(() => {
+    const map: Record<string, string> = {};
+    const keyByName = new Map(colors.map((c) => [c.name, c.key]));
     defaultValues?.stock.forEach((s) => {
-      map[`${s.size}__${s.colorName}`] = s.quantity;
+      const colorKey = keyByName.get(s.colorName);
+      if (colorKey) map[`${s.size}__${colorKey}`] = String(s.quantity);
     });
     return map;
   });
@@ -90,7 +115,7 @@ export function ProductForm({
   }
 
   function addColor() {
-    setColors((prev) => [...prev, { name: "", hex: "#482e22", photos: [] }]);
+    setColors((prev) => [...prev, { key: newColorKey(), name: "", hex: "#482e22", photos: [] }]);
   }
 
   function updateColor(index: number, patch: Partial<ColorState>) {
@@ -125,12 +150,18 @@ export function ProductForm({
     );
   }
 
-  function getStock(size: string, colorName: string) {
-    return stock[`${size}__${colorName}`] ?? 0;
+  function getStockText(size: string, colorKey: string) {
+    return stock[`${size}__${colorKey}`] ?? "0";
   }
 
-  function setStockCell(size: string, colorName: string, qty: number) {
-    setStock((prev) => ({ ...prev, [`${size}__${colorName}`]: Math.max(0, qty) }));
+  function getStock(size: string, colorKey: string) {
+    const n = Math.floor(Number(stock[`${size}__${colorKey}`]));
+    return Number.isFinite(n) && n > 0 ? n : 0;
+  }
+
+  function setStockCell(size: string, colorKey: string, value: string) {
+    // só dígitos: sem negativos nem decimais
+    setStock((prev) => ({ ...prev, [`${size}__${colorKey}`]: value.replace(/\D/g, "") }));
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -141,12 +172,25 @@ export function ProductForm({
       setFormError("Preencha o nome e o slug do produto.");
       return;
     }
+    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug.trim())) {
+      setFormError("O slug só pode ter letras minúsculas, números e hífens (ex: camiseta-preta).");
+      return;
+    }
     if (!basePrice || Number(basePrice) <= 0) {
       setFormError("Informe um preço válido.");
       return;
     }
+    if (compareAtPrice && Number(compareAtPrice) <= Number(basePrice)) {
+      setFormError("O preço antigo precisa ser maior que o preço atual (é ele que aparece riscado).");
+      return;
+    }
     if (colors.length === 0 || colors.some((c) => !c.name.trim())) {
       setFormError("Adicione ao menos uma cor (e dê um nome a cada uma).");
+      return;
+    }
+    const colorNames = colors.map((c) => c.name.trim().toLowerCase());
+    if (new Set(colorNames).size !== colorNames.length) {
+      setFormError("Há cores com o mesmo nome: cada cor precisa de um nome diferente.");
       return;
     }
     if (sizes.length === 0) {
@@ -162,14 +206,20 @@ export function ProductForm({
       basePrice: Number(basePrice),
       compareAtPrice: compareAtPrice ? Number(compareAtPrice) : null,
       status,
-      lowStockThreshold: Number(lowStockThreshold) || 5,
-      colors: colors.map((c) => ({ name: c.name.trim(), hex: c.hex, photos: c.photos })),
+      lowStockThreshold:
+        lowStockThreshold.trim() === "" ? 5 : Math.max(0, Math.floor(Number(lowStockThreshold)) || 0),
+      colors: colors.map((c) => ({
+        name: c.name.trim(),
+        originalName: c.originalName,
+        hex: c.hex,
+        photos: c.photos,
+      })),
       sizes,
       stock: colors.flatMap((c) =>
         sizes.map((size) => ({
           size,
           colorName: c.name.trim(),
-          quantity: getStock(size, c.name),
+          quantity: getStock(size, c.key),
         }))
       ),
     };
@@ -185,7 +235,8 @@ export function ProductForm({
       return;
     }
 
-    toast.success("Produto salvo com sucesso.");
+    if (result.error) toast.warning(result.error);
+    else toast.success("Produto salvo com sucesso.");
     router.push("/admin/produtos");
     router.refresh();
   }
@@ -214,12 +265,25 @@ export function ProductForm({
         </div>
 
         <div className="space-y-1.5">
-          <Label>Categoria</Label>
-          <Select value={categoryId} onValueChange={setCategoryId}>
+          <div className="flex items-center justify-between">
+            <Label>Categoria</Label>
+            <button
+              type="button"
+              onClick={() => setCategoryDialogOpen(true)}
+              className="flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground"
+            >
+              <Settings2 className="size-3.5" /> Gerenciar categorias
+            </button>
+          </div>
+          <Select
+            value={categoryId ?? NO_CATEGORY}
+            onValueChange={(v) => setCategoryId(v === NO_CATEGORY ? undefined : v)}
+          >
             <SelectTrigger className="w-full">
               <SelectValue placeholder="Selecione" />
             </SelectTrigger>
             <SelectContent>
+              <SelectItem value={NO_CATEGORY}>Sem categoria</SelectItem>
               {categories.map((c) => (
                 <SelectItem key={c.id} value={c.id}>
                   {c.name}
@@ -227,6 +291,21 @@ export function ProductForm({
               ))}
             </SelectContent>
           </Select>
+          <CategoryManagerDialog
+            open={categoryDialogOpen}
+            onOpenChange={setCategoryDialogOpen}
+            categories={categories}
+            onCreated={(category) => {
+              setCategories((prev) =>
+                [...prev, category].sort((a, b) => a.name.localeCompare(b.name, "pt-BR"))
+              );
+              setCategoryId(category.id);
+            }}
+            onDeleted={(id) => {
+              setCategories((prev) => prev.filter((c) => c.id !== id));
+              setCategoryId((current) => (current === id ? undefined : current));
+            }}
+          />
         </div>
 
         <div className="space-y-1.5">
@@ -317,7 +396,7 @@ export function ProductForm({
         <div className="mt-4 space-y-4">
           {colors.map((color, index) => (
             <div
-              key={index}
+              key={color.key}
               className="flex flex-col gap-3 rounded-lg border border-border p-4 sm:flex-row sm:items-start"
             >
               <div className="flex shrink-0 items-center gap-2">
@@ -347,6 +426,7 @@ export function ProductForm({
                 type="button"
                 onClick={() => removeColor(index)}
                 className="shrink-0 self-start text-muted-foreground hover:text-destructive"
+                aria-label={`Remover cor ${color.name || ""}`.trim()}
               >
                 <Trash2 className="size-4" />
               </button>
@@ -396,8 +476,8 @@ export function ProductForm({
                 </tr>
               </thead>
               <tbody>
-                {colors.map((color, colorIndex) => (
-                  <tr key={colorIndex} className="border-b border-border/60 last:border-0">
+                {colors.map((color) => (
+                  <tr key={color.key} className="border-b border-border/60 last:border-0">
                     <td className="py-2 pr-4">
                       <div className="flex items-center gap-2">
                         {color.photos[0] ? (
@@ -419,13 +499,12 @@ export function ProductForm({
                     {sizes.map((size) => (
                       <td key={size} className="px-2 py-2">
                         <Input
-                          type="number"
-                          min="0"
+                          inputMode="numeric"
                           className="mx-auto w-16 text-center"
-                          value={getStock(size, color.name)}
-                          onChange={(e) =>
-                            setStockCell(size, color.name, Number(e.target.value) || 0)
-                          }
+                          value={getStockText(size, color.key)}
+                          onChange={(e) => setStockCell(size, color.key, e.target.value)}
+                          onFocus={(e) => e.target.select()}
+                          aria-label={`Estoque ${color.name || "cor"} ${size}`}
                         />
                       </td>
                     ))}

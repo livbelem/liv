@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { isSupabaseConfigured } from "./is-configured";
+import { getAdminStatus } from "@/lib/auth/admin-status";
 
 export async function updateSession(request: NextRequest) {
   if (!isSupabaseConfigured()) return NextResponse.next({ request });
@@ -43,19 +44,15 @@ export async function updateSession(request: NextRequest) {
   }
 
   if (isAdminRoute && user) {
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("role, active")
-      .eq("id", user.id)
-      .single();
+    const status = await getAdminStatus(supabase, user.id);
 
-    if (profile?.role !== "admin" || !profile.active) {
+    if (!status.isAdmin || !status.active) {
       // sessão de usuário sem acesso (ou desativado): volta ao login sem sessão
       await supabase.auth.signOut();
       const url = request.nextUrl.clone();
       url.pathname = "/admin/login";
       url.search = "";
-      url.searchParams.set("erro", profile?.role === "admin" ? "desativado" : "sem-acesso");
+      url.searchParams.set("erro", status.isAdmin ? "desativado" : "sem-acesso");
       const redirect = NextResponse.redirect(url);
       supabaseResponse.cookies.getAll().forEach((c) => redirect.cookies.set(c));
       return redirect;

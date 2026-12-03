@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { getAdminStatus } from "./admin-status";
 
 /**
  * Garante que quem chama a ação é um admin ativo. Retorna o id do usuário
@@ -12,11 +13,6 @@ export async function requireActiveAdmin(): Promise<string | null> {
   } = await supabase.auth.getUser();
   if (!user) return null;
 
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("role, active")
-    .eq("id", user.id)
-    .single();
-
-  return profile?.role === "admin" && profile.active ? user.id : null;
+  const status = await getAdminStatus(supabase, user.id);
+  return status.isAdmin && status.active ? user.id : null;
 }

@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
 import { requireActiveAdmin } from "@/lib/auth/require-admin";
-import { getPanelUsers } from "@/lib/data/users";
+import { getPanelUsers, UsersMigrationPendingError, type PanelUser } from "@/lib/data/users";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { NewUserButton } from "@/components/admin/users/user-form-dialog";
 import { UserRowActions } from "@/components/admin/users/user-row-actions";
@@ -10,7 +10,22 @@ export default async function AdminUsersPage() {
   const currentUserId = await requireActiveAdmin();
   if (!currentUserId) redirect("/admin/login");
 
-  const users = await getPanelUsers();
+  let users: PanelUser[];
+  try {
+    users = await getPanelUsers();
+  } catch (err) {
+    if (!(err instanceof UsersMigrationPendingError)) throw err;
+    return (
+      <div className="space-y-4">
+        <h1 className="font-heading text-2xl">Usuários</h1>
+        <div className="rounded-lg border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+          Falta preparar o banco de dados para a gestão de usuários: rode o arquivo
+          supabase/migrations/0007_admin_users.sql no SQL Editor do Supabase e recarregue
+          esta página.
+        </div>
+      </div>
+    );
+  }
   const activeCount = users.filter((u) => u.active).length;
 
   return (

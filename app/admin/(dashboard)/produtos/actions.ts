@@ -19,18 +19,16 @@ function slugifyColor(name: string) {
     .replace(/(^-|-$)/g, "");
 }
 
-function buildVariantRows(productId: string, data: ProductInput) {
-  const stockMap = new Map(
-    data.stock.map((s) => [`${s.size}__${s.colorName}`, s.quantity])
-  );
+type SupabaseServer = Awaited<ReturnType<typeof createClient>>;
 
+/** Linhas da grade tamanho x cor (sem estoque: o estoque entra via movimentação). */
+function buildVariantRows(productId: string, data: ProductInput) {
   const rows: {
     product_id: string;
     size: string;
     color_name: string;
     color_hex: string;
     sku: string;
-    stock_quantity: number;
     low_stock_threshold: number;
   }[] = [];
 
@@ -42,7 +40,6 @@ function buildVariantRows(productId: string, data: ProductInput) {
         color_name: color.name,
         color_hex: color.hex,
         sku: `${data.slug}-${size}-${slugifyColor(color.name)}`.toLowerCase(),
-        stock_quantity: stockMap.get(`${size}__${color.name}`) ?? 0,
         low_stock_threshold: data.lowStockThreshold,
       });
     }
@@ -68,6 +65,65 @@ function buildImageRows(productId: string, data: ProductInput) {
   return rows;
 }
 
+/** Traduz erros do Postgres que o lojista consegue resolver. */
+function friendlyDbError(message: string): string {
+  if (message.includes("products_slug_key")) {
+    return "Já existe um produto com este slug (URL). Altere o slug e tente de novo.";
+  }
+  if (message.includes("product_variants_sku_key")) {
+    return "Já existe outra variação com o mesmo SKU. Altere o slug do produto.";
+  }
+  if (message.includes("product_variants_product_id_size_color_name_key")) {
+    return "Há cores repetidas no produto: cada cor precisa de um nome diferente.";
+  }
+  return message;
+}
+
+/**
+ * Leva o estoque de cada variação ao valor da grade registrando a diferença
+ * como movimentação (fica no histórico do Estoque, em vez de sobrescrever).
+ */
+async function syncStock(
+  supabase: SupabaseServer,
+  productId: string,
+  data: ProductInput,
+  type: "entrada" | "ajuste"
+): Promise<string | null> {
+  const wanted = new Map(data.stock.map((s) => [`${s.size}__${s.colorName}`, s.quantity]));
+
+  const { data: variants, error } = await supabase
+    .from("product_variants")
+    .select("id, size, color_name, stock_quantity")
+    .eq("product_id", productId);
+  if (error) return error.message;
+
+  for (const v of variants ?? []) {
+    const target = wanted.get(`${v.size}__${v.color_name}`);
+    if (target === undefined) continue;
+    const diff = target - v.stock_quantity;
+    if (diff === 0) continue;
+
+    const { error: moveError } = await supabase.rpc("fn_register_stock_movement", {
+      p_variant_id: v.id,
+      p_type: diff > 0 && type === "entrada" ? "entrada" : "ajuste",
+      p_quantity: diff,
+      p_note: type === "entrada" ? "Estoque inicial do produto" : "Ajuste pela grade do produto",
+      p_reference_type: "manual",
+    });
+    if (moveError) return moveError.message;
+  }
+
+  return null;
+}
+
+function revalidateProduct(slug?: string) {
+  revalidatePath("/admin/produtos");
+  revalidatePath("/admin/estoque");
+  revalidatePath("/produtos");
+  revalidatePath("/");
+  if (slug) revalidatePath(`/produtos/${slug}`);
+}
+
 export async function createProduct(input: ProductInput): Promise<ActionResult> {
   const parsed = productSchema.safeParse(input);
   if (!parsed.success) {
@@ -75,15 +131,17 @@ export async function createProduct(input: ProductInput): Promise<ActionResult> 
   }
 
   const supabase = await createClient();
-  const { colors, sizes, stock, categoryId, basePrice, compareAtPrice, lowStockThreshold, ...rest } =
-    parsed.data;
+  const { colors, categoryId, basePrice, compareAtPrice, ...rest } = parsed.data;
 
   const coverImage = colors[0]?.photos[0] ?? null;
 
   const { data: product, error } = await supabase
     .from("products")
     .insert({
-      ...rest,
+      name: rest.name,
+      slug: rest.slug,
+      description: rest.description || null,
+      status: rest.status,
       category_id: categoryId || null,
       base_price: basePrice,
       compare_at_price: compareAtPrice || null,
@@ -93,24 +151,34 @@ export async function createProduct(input: ProductInput): Promise<ActionResult> 
     .single();
 
   if (error || !product) {
-    return { ok: false, error: error?.message ?? "Não foi possível criar o produto." };
+    return {
+      ok: false,
+      error: friendlyDbError(error?.message ?? "Não foi possível criar o produto."),
+    };
+  }
+
+  // se algo falhar daqui em diante, desfaz o produto para não deixar um
+  // cadastro pela metade (que travaria o slug numa nova tentativa)
+  async function rollback(message: string): Promise<ActionResult> {
+    await supabase.from("products").delete().eq("id", product!.id);
+    return { ok: false, error: friendlyDbError(message) };
   }
 
   const { error: variantsError } = await supabase
     .from("product_variants")
     .insert(buildVariantRows(product.id, parsed.data));
-
-  if (variantsError) return { ok: false, error: variantsError.message };
+  if (variantsError) return rollback(variantsError.message);
 
   const imageRows = buildImageRows(product.id, parsed.data);
   if (imageRows.length > 0) {
     const { error: imagesError } = await supabase.from("product_images").insert(imageRows);
-    if (imagesError) return { ok: false, error: imagesError.message };
+    if (imagesError) return rollback(imagesError.message);
   }
 
-  revalidatePath("/admin/produtos");
-  revalidatePath("/produtos");
-  revalidatePath("/");
+  const stockError = await syncStock(supabase, product.id, parsed.data, "entrada");
+  if (stockError) return rollback(stockError);
+
+  revalidateProduct(parsed.data.slug);
   return { ok: true, id: product.id };
 }
 
@@ -124,15 +192,23 @@ export async function updateProduct(
   }
 
   const supabase = await createClient();
-  const { colors, sizes, stock, categoryId, basePrice, compareAtPrice, lowStockThreshold, ...rest } =
-    parsed.data;
+  const { colors, categoryId, basePrice, compareAtPrice, ...rest } = parsed.data;
+
+  const { data: before } = await supabase
+    .from("products")
+    .select("slug")
+    .eq("id", productId)
+    .single();
 
   const coverImage = colors[0]?.photos[0] ?? null;
 
   const { error } = await supabase
     .from("products")
     .update({
-      ...rest,
+      name: rest.name,
+      slug: rest.slug,
+      description: rest.description || null,
+      status: rest.status,
       category_id: categoryId || null,
       base_price: basePrice,
       compare_at_price: compareAtPrice || null,
@@ -140,7 +216,19 @@ export async function updateProduct(
     })
     .eq("id", productId);
 
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: friendlyDbError(error.message) };
+
+  // cores renomeadas: renomeia as variações existentes (mantém estoque e histórico)
+  for (const color of colors) {
+    const from = color.originalName?.trim();
+    if (!from || from === color.name) continue;
+    const { error: renameError } = await supabase
+      .from("product_variants")
+      .update({ color_name: color.name })
+      .eq("product_id", productId)
+      .eq("color_name", from);
+    if (renameError) return { ok: false, error: friendlyDbError(renameError.message) };
+  }
 
   const newRows = buildVariantRows(productId, parsed.data);
 
@@ -148,23 +236,44 @@ export async function updateProduct(
     .from("product_variants")
     .upsert(newRows, { onConflict: "product_id,size,color_name" });
 
-  if (upsertError) return { ok: false, error: upsertError.message };
+  if (upsertError) return { ok: false, error: friendlyDbError(upsertError.message) };
 
   const { data: existingVariants } = await supabase
     .from("product_variants")
-    .select("id, size, color_name")
+    .select("id, size, color_name, stock_quantity")
     .eq("product_id", productId);
 
   const validKeys = new Set(newRows.map((r) => `${r.size}__${r.color_name}`));
-  const staleIds = (existingVariants ?? [])
-    .filter((v) => !validKeys.has(`${v.size}__${v.color_name}`))
-    .map((v) => v.id);
+  const stale = (existingVariants ?? []).filter(
+    (v) => !validKeys.has(`${v.size}__${v.color_name}`)
+  );
 
-  if (staleIds.length > 0) {
-    await supabase.from("product_variants").delete().in("id", staleIds);
+  // variações que saíram da grade: remove; se já estiverem em alguma compra,
+  // o banco impede a exclusão — então só zera o estoque delas
+  const kept: string[] = [];
+  for (const v of stale) {
+    const { error: deleteError } = await supabase
+      .from("product_variants")
+      .delete()
+      .eq("id", v.id);
+    if (!deleteError) continue;
+    kept.push(`${v.color_name} ${v.size}`);
+    if (v.stock_quantity > 0) {
+      await supabase.rpc("fn_register_stock_movement", {
+        p_variant_id: v.id,
+        p_type: "ajuste",
+        p_quantity: -v.stock_quantity,
+        p_note: "Variação removida da grade do produto",
+        p_reference_type: "manual",
+      });
+    }
   }
 
-  await supabase.from("product_images").delete().eq("product_id", productId).not("color_name", "is", null);
+  await supabase
+    .from("product_images")
+    .delete()
+    .eq("product_id", productId)
+    .not("color_name", "is", null);
 
   const imageRows = buildImageRows(productId, parsed.data);
   if (imageRows.length > 0) {
@@ -172,10 +281,19 @@ export async function updateProduct(
     if (imagesError) return { ok: false, error: imagesError.message };
   }
 
-  revalidatePath("/admin/produtos");
-  revalidatePath(`/produtos/${parsed.data.slug}`);
-  revalidatePath("/produtos");
-  revalidatePath("/");
+  const stockError = await syncStock(supabase, productId, parsed.data, "ajuste");
+  if (stockError) return { ok: false, error: stockError };
+
+  revalidateProduct(parsed.data.slug);
+  if (before?.slug && before.slug !== parsed.data.slug) revalidatePath(`/produtos/${before.slug}`);
+
+  if (kept.length > 0) {
+    return {
+      ok: true,
+      id: productId,
+      error: `Produto salvo, mas ${kept.join(", ")} não foi removido porque já aparece em compras.`,
+    };
+  }
   return { ok: true, id: productId };
 }
 
