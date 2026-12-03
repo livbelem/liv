@@ -32,6 +32,8 @@ export async function registerStockEntry(input: StockEntryInput): Promise<Action
 
   revalidatePath("/admin/estoque");
   revalidatePath("/admin");
+  // estoque mudou: renova a vitrine em cache (disponibilidade / "Esgotado")
+  revalidatePath("/", "layout");
   return { ok: true };
 }
 

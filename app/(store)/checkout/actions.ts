@@ -32,8 +32,28 @@ export async function createCheckoutPreference(
   if (!parsed.success) {
     return { ok: false, error: "Dados de entrega inválidos." };
   }
-  if (cartItems.length === 0) {
+  if (!Array.isArray(cartItems) || cartItems.length === 0) {
     return { ok: false, error: "Sua sacola está vazia." };
+  }
+
+  // a sacola vem do navegador: nunca confiar na quantidade enviada
+  const quantities = new Map<string, number>();
+  for (const item of cartItems) {
+    const qty = Number(item?.quantity);
+    if (typeof item?.variantId !== "string" || !Number.isInteger(qty) || qty < 1 || qty > 99) {
+      return { ok: false, error: "Quantidade inválida na sacola. Atualize a página e tente de novo." };
+    }
+    // mesma variação repetida soma, para checar o estoque do total
+    quantities.set(item.variantId, (quantities.get(item.variantId) ?? 0) + qty);
+  }
+  cartItems = Array.from(quantities, ([variantId, quantity]) => ({ variantId, quantity }));
+
+  if (!process.env.MERCADOPAGO_ACCESS_TOKEN) {
+    console.error("Checkout indisponível: MERCADOPAGO_ACCESS_TOKEN não configurado.");
+    return {
+      ok: false,
+      error: "Pagamento temporariamente indisponível. Tente novamente mais tarde.",
+    };
   }
 
   const supabase = createAdminClient();
@@ -112,6 +132,7 @@ export async function createCheckoutPreference(
     .insert(orderItems.map((i) => ({ ...i, order_id: order.id })));
 
   if (itemsError) {
+    await supabase.from("orders").delete().eq("id", order.id);
     return { ok: false, error: "Não foi possível registrar os itens do pedido." };
   }
 
@@ -154,6 +175,8 @@ export async function createCheckoutPreference(
     return { ok: true, url: preference.init_point };
   } catch (err) {
     console.error("Falha ao criar preferência no Mercado Pago", err);
+    // sem link de pagamento o pedido nunca seria pago: não deixa pendente no painel
+    await supabase.from("orders").delete().eq("id", order.id);
     return {
       ok: false,
       error: "Não foi possível iniciar o pagamento. Tente novamente.",

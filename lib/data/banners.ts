@@ -1,10 +1,11 @@
 import { createClient } from "@/lib/supabase/server";
+import { createPublicClient } from "@/lib/supabase/public";
 import { isSupabaseConfigured } from "@/lib/supabase/is-configured";
 import type { Banner } from "@/lib/database.types";
 
 export async function getHomeBanners(): Promise<Banner[]> {
   if (!isSupabaseConfigured()) return [];
-  const supabase = await createClient();
+  const supabase = createPublicClient();
   const { data, error } = await supabase
     .from("banners")
     .select("*")
@@ -18,7 +19,7 @@ export async function getHomeBanners(): Promise<Banner[]> {
 
 export async function getCategoryBanner(categoryId: string): Promise<Banner | null> {
   if (!isSupabaseConfigured()) return null;
-  const supabase = await createClient();
+  const supabase = createPublicClient();
   const { data, error } = await supabase
     .from("banners")
     .select("*")

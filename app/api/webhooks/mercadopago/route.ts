@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { revalidatePath } from "next/cache";
 import crypto from "node:crypto";
 import { getPaymentClient } from "@/lib/mercadopago";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -34,7 +35,11 @@ function isSignatureValid(request: NextRequest, dataId: string): boolean {
     .update(manifest)
     .digest("hex");
 
-  return crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(hash));
+  const expectedBuf = Buffer.from(expected);
+  const hashBuf = Buffer.from(hash);
+  // timingSafeEqual lança erro se os tamanhos forem diferentes
+  if (expectedBuf.length !== hashBuf.length) return false;
+  return crypto.timingSafeEqual(expectedBuf, hashBuf);
 }
 
 export async function POST(request: NextRequest) {
@@ -113,6 +118,11 @@ export async function POST(request: NextRequest) {
       if (error) throw error;
     }
     // pending / in_process: nada a fazer, o pedido já nasce como "pending"
+
+    if (payment.status === "approved") {
+      // venda baixou o estoque: renova a vitrine em cache
+      revalidatePath("/", "layout");
+    }
 
     return NextResponse.json({ received: true });
   } catch (err) {

@@ -370,6 +370,7 @@ export async function archiveProduct(productId: string): Promise<ActionResult> {
   if (error) return { ok: false, error: error.message };
 
   revalidatePath("/admin/produtos");
-  revalidatePath("/produtos");
+  // produto saiu da loja: renova todas as páginas em cache (inclusive a dele)
+  revalidatePath("/", "layout");
   return { ok: true };
 }

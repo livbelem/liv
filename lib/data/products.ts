@@ -1,4 +1,6 @@
+import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
+import { createPublicClient } from "@/lib/supabase/public";
 import { isSupabaseConfigured } from "@/lib/supabase/is-configured";
 import type { ProductWithRelations } from "@/lib/database.types";
 
@@ -16,7 +18,7 @@ const PRODUCT_SELECT =
 
 export async function getCategories() {
   if (!isSupabaseConfigured()) return [];
-  const supabase = await createClient();
+  const supabase = createPublicClient();
   const { data, error } = await supabase
     .from("categories")
     .select("*")
@@ -30,7 +32,7 @@ export async function getProducts(
   filters: ProductFilters = {}
 ): Promise<ProductWithRelations[]> {
   if (!isSupabaseConfigured()) return [];
-  const supabase = await createClient();
+  const supabase = createPublicClient();
   let query = supabase
     .from("products")
     .select(PRODUCT_SELECT)
@@ -78,7 +80,7 @@ export async function getProducts(
 
 export async function getFeaturedProducts(limit = 8) {
   if (!isSupabaseConfigured()) return [];
-  const supabase = await createClient();
+  const supabase = createPublicClient();
   const { data, error } = await supabase
     .from("products")
     .select(PRODUCT_SELECT)
@@ -90,11 +92,11 @@ export async function getFeaturedProducts(limit = 8) {
   return (data ?? []) as unknown as ProductWithRelations[];
 }
 
-export async function getProductBySlug(
+export const getProductBySlug = cache(async function getProductBySlug(
   slug: string
 ): Promise<ProductWithRelations | null> {
   if (!isSupabaseConfigured()) return null;
-  const supabase = await createClient();
+  const supabase = createPublicClient();
   const { data, error } = await supabase
     .from("products")
     .select(PRODUCT_SELECT)
@@ -104,11 +106,11 @@ export async function getProductBySlug(
 
   if (error) return null;
   return data as unknown as ProductWithRelations;
-}
+});
 
 export async function getAllColors() {
   if (!isSupabaseConfigured()) return [];
-  const supabase = await createClient();
+  const supabase = createPublicClient();
   const { data, error } = await supabase
     .from("product_variants")
     .select("color_name, color_hex");

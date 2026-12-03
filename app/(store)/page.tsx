@@ -7,6 +7,9 @@ import { ImagePlaceholder } from "@/components/store/image-placeholder";
 import { BannerCarousel } from "@/components/store/banner-carousel";
 import { Button } from "@/components/ui/button";
 
+// página servida do cache e renovada a cada 60s (e na hora, quando o painel salva algo)
+export const revalidate = 60;
+
 export default async function HomePage() {
   const [categories, products, banners] = await Promise.all([
     getCategories(),

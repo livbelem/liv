@@ -20,10 +20,8 @@ function slugify(value: string) {
 }
 
 function revalidateCatalog() {
-  revalidatePath("/admin/produtos", "layout");
-  revalidatePath("/admin/banners", "layout");
-  revalidatePath("/produtos");
-  revalidatePath("/");
+  // o menu de categorias está no layout da loja: renova todas as páginas
+  revalidatePath("/", "layout");
 }
 
 export async function createCategory(rawName: string): Promise<CategoryResult> {

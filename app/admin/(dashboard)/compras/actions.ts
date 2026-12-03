@@ -65,5 +65,7 @@ export async function receivePurchase(purchaseId: string): Promise<ActionResult>
   revalidatePath("/admin/compras");
   revalidatePath("/admin/estoque");
   revalidatePath("/admin");
+  // estoque mudou: renova a vitrine em cache (disponibilidade / "Esgotado")
+  revalidatePath("/", "layout");
   return { ok: true };
 }

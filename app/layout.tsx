@@ -3,18 +3,21 @@ import { Sora, Fraunces } from "next/font/google";
 import { Toaster } from "@/components/ui/sonner";
 import "./globals.css";
 
+// fonte variável: um único arquivo cobre todos os pesos usados
 const sora = Sora({
   variable: "--font-sans",
   subsets: ["latin"],
-  weight: ["300", "400", "500", "600", "700"],
+  display: "swap",
 });
 
 const fraunces = Fraunces({
   variable: "--font-heading",
   subsets: ["latin"],
   weight: "variable",
-  style: ["normal", "italic"],
+  // itálico não é usado no site: não baixa o arquivo extra
+  style: ["normal"],
   axes: ["opsz", "SOFT", "WONK"],
+  display: "swap",
 });
 
 export const metadata: Metadata = {
