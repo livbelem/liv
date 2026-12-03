@@ -15,7 +15,7 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
-import { useCart, cartSubtotal } from "@/store/cart";
+import { useCart, useCartHydrated, cartSubtotal } from "@/store/cart";
 import { formatBRL } from "@/lib/format";
 import { checkoutSchema, type CheckoutInput } from "@/lib/validations/checkout";
 import { createCheckoutPreference } from "./actions";
@@ -29,6 +29,7 @@ const UFS = [
 export default function CheckoutPage() {
   const router = useRouter();
   const { items } = useCart();
+  const hydrated = useCartHydrated();
   const subtotal = cartSubtotal(items);
   const shipping = subtotal >= 299 || subtotal === 0 ? 0 : 24.9;
   const [submitting, setSubmitting] = useState(false);
@@ -52,8 +53,9 @@ export default function CheckoutPage() {
   });
 
   useEffect(() => {
-    if (items.length === 0) router.replace("/carrinho");
-  }, [items.length, router]);
+    // só depois de ler a sacola do navegador; antes disso ela parece vazia
+    if (hydrated && items.length === 0) router.replace("/carrinho");
+  }, [hydrated, items.length, router]);
 
   async function onSubmit(values: CheckoutInput) {
     setSubmitting(true);
@@ -74,6 +76,7 @@ export default function CheckoutPage() {
     }
   }
 
+  if (!hydrated) return <div className="min-h-[60vh]" aria-busy="true" />;
   if (items.length === 0) return null;
 
   return (

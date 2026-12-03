@@ -1,5 +1,6 @@
 "use client";
 
+import { useSyncExternalStore } from "react";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
@@ -78,6 +79,19 @@ export const useCart = create<CartState>()(
     }
   )
 );
+
+/**
+ * true depois que a sacola foi lida do localStorage. Antes disso `items` está
+ * vazio mesmo quando o cliente tem produtos: não decida nada (redirecionar,
+ * mostrar "sacola vazia") enquanto for false.
+ */
+export function useCartHydrated(): boolean {
+  return useSyncExternalStore(
+    (onChange) => useCart.persist.onFinishHydration(onChange),
+    () => useCart.persist.hasHydrated(),
+    () => false
+  );
+}
 
 export function cartSubtotal(items: CartItem[]): number {
   return items.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0);

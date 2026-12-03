@@ -4,12 +4,16 @@ import Link from "next/link";
 import { Minus, Plus, X, ShoppingBag } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CartItemImage, CartItemVariant } from "@/components/store/cart-item-image";
-import { useCart, cartSubtotal } from "@/store/cart";
+import { useCart, useCartHydrated, cartSubtotal } from "@/store/cart";
 import { formatBRL } from "@/lib/format";
 
 export default function CartPage() {
   const { items, setQuantity, removeItem } = useCart();
+  const hydrated = useCartHydrated();
   const subtotal = cartSubtotal(items);
+
+  // evita mostrar "sacola vazia" por um instante antes de ler a sacola salva
+  if (!hydrated) return <div className="min-h-[60vh]" aria-busy="true" />;
 
   if (items.length === 0) {
     return (
