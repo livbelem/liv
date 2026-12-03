@@ -27,7 +27,16 @@ export function LoginForm({
     setLoading(true);
     setError(null);
 
-    const result = await signIn(email, password);
+    let result: Awaited<ReturnType<typeof signIn>>;
+    try {
+      result = await signIn(email, password);
+    } catch {
+      // falha de rede ou do servidor: libera o botão em vez de ficar em "Entrando..."
+      setError("Não foi possível conectar. Verifique sua internet e tente novamente.");
+      setLoading(false);
+      return;
+    }
+
     if (!result.ok) {
       setError(result.error ?? "Não foi possível entrar.");
       setLoading(false);
