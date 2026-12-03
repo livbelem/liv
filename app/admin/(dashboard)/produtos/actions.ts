@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { productSchema, type ProductInput } from "@/lib/validations/product";
+import { revalidateStore } from "@/lib/revalidate-store";
 
 export interface ActionResult {
   ok: boolean;
@@ -116,12 +117,10 @@ async function syncStock(
   return null;
 }
 
-function revalidateProduct(slug?: string) {
+function revalidateProduct() {
   revalidatePath("/admin/produtos");
   revalidatePath("/admin/estoque");
-  revalidatePath("/produtos");
-  revalidatePath("/");
-  if (slug) revalidatePath(`/produtos/${slug}`);
+  revalidateStore();
 }
 
 export async function createProduct(input: ProductInput): Promise<ActionResult> {
@@ -178,7 +177,7 @@ export async function createProduct(input: ProductInput): Promise<ActionResult> 
   const stockError = await syncStock(supabase, product.id, parsed.data, "entrada");
   if (stockError) return rollback(stockError);
 
-  revalidateProduct(parsed.data.slug);
+  revalidateProduct();
   return { ok: true, id: product.id };
 }
 
@@ -193,12 +192,6 @@ export async function updateProduct(
 
   const supabase = await createClient();
   const { colors, categoryId, basePrice, compareAtPrice, ...rest } = parsed.data;
-
-  const { data: before } = await supabase
-    .from("products")
-    .select("slug")
-    .eq("id", productId)
-    .single();
 
   const coverImage = colors[0]?.photos[0] ?? null;
 
@@ -284,8 +277,7 @@ export async function updateProduct(
   const stockError = await syncStock(supabase, productId, parsed.data, "ajuste");
   if (stockError) return { ok: false, error: stockError };
 
-  revalidateProduct(parsed.data.slug);
-  if (before?.slug && before.slug !== parsed.data.slug) revalidatePath(`/produtos/${before.slug}`);
+  revalidateProduct();
 
   if (kept.length > 0) {
     return {
@@ -347,16 +339,9 @@ export async function saveColorPhotos(
     cover = firstImage?.url ?? null;
   }
 
-  const { data: product } = await supabase
-    .from("products")
-    .update({ cover_image: cover })
-    .eq("id", productId)
-    .select("slug")
-    .single();
+  await supabase.from("products").update({ cover_image: cover }).eq("id", productId);
 
-  revalidatePath("/");
-  revalidatePath("/produtos");
-  if (product) revalidatePath(`/produtos/${product.slug}`);
+  revalidateStore();
   return { ok: true };
 }
 
@@ -371,6 +356,6 @@ export async function archiveProduct(productId: string): Promise<ActionResult> {
 
   revalidatePath("/admin/produtos");
   // produto saiu da loja: renova todas as páginas em cache (inclusive a dele)
-  revalidatePath("/", "layout");
+  revalidateStore();
   return { ok: true };
 }

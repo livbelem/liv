@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { bannerSchema, type BannerInput } from "@/lib/validations/banner";
+import { revalidateStore } from "@/lib/revalidate-store";
 
 export interface ActionResult {
   ok: boolean;
@@ -42,8 +43,7 @@ export async function createBanner(input: BannerInput): Promise<ActionResult> {
   }
 
   revalidatePath("/admin/banners");
-  revalidatePath("/");
-  revalidatePath("/produtos");
+  revalidateStore();
   return { ok: true, id: data.id };
 }
 
@@ -68,8 +68,7 @@ export async function updateBanner(id: string, input: BannerInput): Promise<Acti
   if (error) return { ok: false, error: error.message };
 
   revalidatePath("/admin/banners");
-  revalidatePath("/");
-  revalidatePath("/produtos");
+  revalidateStore();
   return { ok: true, id };
 }
 
@@ -79,8 +78,7 @@ export async function deleteBanner(id: string): Promise<ActionResult> {
   if (error) return { ok: false, error: error.message };
 
   revalidatePath("/admin/banners");
-  revalidatePath("/");
-  revalidatePath("/produtos");
+  revalidateStore();
   return { ok: true };
 }
 
@@ -112,6 +110,6 @@ export async function moveBanner(id: string, direction: "up" | "down"): Promise<
   await supabase.from("banners").update({ position: current.position }).eq("id", neighbor.id);
 
   revalidatePath("/admin/banners");
-  revalidatePath("/");
+  revalidateStore();
   return { ok: true };
 }

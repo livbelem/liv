@@ -1,10 +1,10 @@
 import Link from "next/link";
-import { getCategories } from "@/lib/data/products";
+import { getCachedCategories } from "@/lib/data/catalog-cache";
 import { MobileNav } from "./mobile-nav";
 import { CartButton } from "./cart-button";
 
 export async function SiteHeader() {
-  const categories = await getCategories();
+  const categories = await getCachedCategories();
 
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-background/95 backdrop-blur-sm supports-backdrop-filter:bg-background/80">

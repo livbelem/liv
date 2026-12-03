@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { stockEntrySchema, type StockEntryInput } from "@/lib/validations/stock";
+import { revalidateStore } from "@/lib/revalidate-store";
 
 export interface ActionResult {
   ok: boolean;
@@ -33,7 +34,7 @@ export async function registerStockEntry(input: StockEntryInput): Promise<Action
   revalidatePath("/admin/estoque");
   revalidatePath("/admin");
   // estoque mudou: renova a vitrine em cache (disponibilidade / "Esgotado")
-  revalidatePath("/", "layout");
+  revalidateStore();
   return { ok: true };
 }
 

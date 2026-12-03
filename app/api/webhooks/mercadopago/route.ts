@@ -1,8 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { revalidatePath } from "next/cache";
 import crypto from "node:crypto";
 import { getPaymentClient } from "@/lib/mercadopago";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { revalidateStore } from "@/lib/revalidate-store";
 
 /**
  * Valida a assinatura HMAC enviada pelo Mercado Pago (cabeçalho x-signature),
@@ -121,7 +121,7 @@ export async function POST(request: NextRequest) {
 
     if (payment.status === "approved") {
       // venda baixou o estoque: renova a vitrine em cache
-      revalidatePath("/", "layout");
+      revalidateStore();
     }
 
     return NextResponse.json({ received: true });

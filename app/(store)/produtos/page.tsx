@@ -1,6 +1,10 @@
 import type { Metadata } from "next";
-import { getCategories, getProducts, getAllColors } from "@/lib/data/products";
-import { getCategoryBanner } from "@/lib/data/banners";
+import {
+  getCachedCategories,
+  getCachedColors,
+  getCachedProducts,
+  getCachedCategoryBanner,
+} from "@/lib/data/catalog-cache";
 import { ProductCard } from "@/components/store/product-card";
 import { ProductFilters } from "@/components/store/product-filters";
 import { CategoryBanner } from "@/components/store/category-banner";
@@ -16,17 +20,17 @@ export default async function ProductsPage({
 }) {
   const params = await searchParams;
   const [categories, colors, products] = await Promise.all([
-    getCategories(),
-    getAllColors(),
-    getProducts({
-      categorySlug: params.categoria,
-      size: params.tamanho,
-      color: params.cor,
+    getCachedCategories(),
+    getCachedColors(),
+    getCachedProducts({
+      categorySlug: params.categoria || undefined,
+      size: params.tamanho || undefined,
+      color: params.cor || undefined,
     }),
   ]);
 
   const activeCategory = categories.find((c) => c.slug === params.categoria);
-  const banner = activeCategory ? await getCategoryBanner(activeCategory.id) : null;
+  const banner = activeCategory ? await getCachedCategoryBanner(activeCategory.id) : null;
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6">

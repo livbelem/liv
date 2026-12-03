@@ -1,8 +1,8 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import type { Category } from "@/lib/database.types";
+import { revalidateStore } from "@/lib/revalidate-store";
 
 export interface CategoryResult {
   ok: boolean;
@@ -21,7 +21,7 @@ function slugify(value: string) {
 
 function revalidateCatalog() {
   // o menu de categorias está no layout da loja: renova todas as páginas
-  revalidatePath("/", "layout");
+  revalidateStore();
 }
 
 export async function createCategory(rawName: string): Promise<CategoryResult> {

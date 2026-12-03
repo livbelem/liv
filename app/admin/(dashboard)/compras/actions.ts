@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { purchaseSchema, type PurchaseInput } from "@/lib/validations/stock";
+import { revalidateStore } from "@/lib/revalidate-store";
 
 export interface ActionResult {
   ok: boolean;
@@ -66,6 +67,6 @@ export async function receivePurchase(purchaseId: string): Promise<ActionResult>
   revalidatePath("/admin/estoque");
   revalidatePath("/admin");
   // estoque mudou: renova a vitrine em cache (disponibilidade / "Esgotado")
-  revalidatePath("/", "layout");
+  revalidateStore();
   return { ok: true };
 }
