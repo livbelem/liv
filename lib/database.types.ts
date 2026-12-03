@@ -402,12 +402,14 @@ export interface Database {
           id: string;
           full_name: string | null;
           role: ProfileRole;
+          active: boolean;
           created_at: string;
         };
         Insert: {
           id: string;
           full_name?: string | null;
           role?: ProfileRole;
+          active?: boolean;
           created_at?: string;
         };
         Update: Partial<Database["public"]["Tables"]["profiles"]["Insert"]>;

@@ -45,14 +45,20 @@ export async function updateSession(request: NextRequest) {
   if (isAdminRoute && user) {
     const { data: profile } = await supabase
       .from("profiles")
-      .select("role")
+      .select("role, active")
       .eq("id", user.id)
       .single();
 
-    if (profile?.role !== "admin") {
+    if (profile?.role !== "admin" || !profile.active) {
+      // sessão de usuário sem acesso (ou desativado): volta ao login sem sessão
+      await supabase.auth.signOut();
       const url = request.nextUrl.clone();
-      url.pathname = "/";
-      return NextResponse.redirect(url);
+      url.pathname = "/admin/login";
+      url.search = "";
+      url.searchParams.set("erro", profile?.role === "admin" ? "desativado" : "sem-acesso");
+      const redirect = NextResponse.redirect(url);
+      supabaseResponse.cookies.getAll().forEach((c) => redirect.cookies.set(c));
+      return redirect;
     }
   }
 

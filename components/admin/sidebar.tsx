@@ -11,6 +11,7 @@ import {
   Users,
   Image as ImageIcon,
   Wallet,
+  UserCog,
   LogOut,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -24,6 +25,7 @@ const NAV_ITEMS = [
   { href: "/admin/compras", label: "Compras", icon: Truck },
   { href: "/admin/pedidos", label: "Pedidos", icon: ShoppingCart },
   { href: "/admin/financeiro", label: "Financeiro", icon: Wallet },
+  { href: "/admin/usuarios", label: "Usuários", icon: UserCog },
 ];
 
 export function AdminSidebar({ email }: { email?: string }) {
