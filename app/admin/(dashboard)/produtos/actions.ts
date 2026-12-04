@@ -40,7 +40,8 @@ function buildVariantRows(productId: string, data: ProductInput) {
         size,
         color_name: color.name,
         color_hex: color.hex,
-        sku: `${data.slug}-${size}-${slugifyColor(color.name)}`.toLowerCase(),
+        // tamanho também vira slug: "Único" → "unico" (letras como PP ficam iguais a antes)
+        sku: `${data.slug}-${slugifyColor(size)}-${slugifyColor(color.name)}`.toLowerCase(),
         low_stock_threshold: data.lowStockThreshold,
       });
     }

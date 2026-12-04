@@ -1,6 +1,11 @@
 import { z } from "zod";
+import { MAX_SIZE_LENGTH, normalizeSize, sizeKey } from "@/lib/sizes";
 
-export const SIZE_OPTIONS = ["PP", "P", "M", "G", "GG", "XG"] as const;
+// tamanho livre (PP, 38, Único, G1...), sempre padronizado do mesmo jeito
+const sizeSchema = z
+  .string()
+  .transform(normalizeSize)
+  .pipe(z.string().min(1, "Informe o tamanho").max(MAX_SIZE_LENGTH, "Tamanho muito longo"));
 
 export const colorSchema = z.object({
   name: z.string().trim().min(1, "Informe o nome da cor"),
@@ -11,7 +16,7 @@ export const colorSchema = z.object({
 });
 
 export const stockCellSchema = z.object({
-  size: z.string().min(1),
+  size: sizeSchema,
   colorName: z.string().min(1),
   quantity: z.coerce.number().int().nonnegative(),
 });
@@ -30,13 +35,17 @@ export const productSchema = z
   status: z.enum(["active", "draft", "archived"]),
   lowStockThreshold: z.coerce.number().int().nonnegative().default(5),
   colors: z.array(colorSchema).min(1, "Adicione ao menos uma cor"),
-  sizes: z.array(z.string()).min(1, "Selecione ao menos um tamanho"),
+  sizes: z.array(sizeSchema).min(1, "Selecione ao menos um tamanho"),
   stock: z.array(stockCellSchema),
 })
   .refine(
     (d) => new Set(d.colors.map((c) => c.name.toLowerCase())).size === d.colors.length,
     { message: "Há cores com o mesmo nome: cada cor precisa de um nome diferente.", path: ["colors"] }
   )
+  .refine((d) => new Set(d.sizes.map(sizeKey)).size === d.sizes.length, {
+    message: "Há tamanhos repetidos: cada tamanho só pode aparecer uma vez.",
+    path: ["sizes"],
+  })
   .refine((d) => !d.compareAtPrice || d.compareAtPrice > d.basePrice, {
     message: "O preço antigo precisa ser maior que o preço atual (é ele que aparece riscado).",
     path: ["compareAtPrice"],

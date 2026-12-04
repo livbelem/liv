@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/is-configured";
 import { ProductForm } from "@/components/admin/product-form";
 import { getCategories } from "@/lib/data/products";
+import { sortSizes } from "@/lib/sizes";
 import type { ProductInput } from "@/lib/validations/product";
 import type { ProductWithRelations } from "@/lib/database.types";
 
@@ -59,7 +60,7 @@ export default async function EditProductPage({
       hex: colorMeta.get(name) ?? "#482e22",
       photos: photosByColor.get(name) ?? [],
     })),
-    sizes: Array.from(new Set(product.variants.map((v) => v.size))),
+    sizes: sortSizes(Array.from(new Set(product.variants.map((v) => v.size)))),
     stock: product.variants.map((v) => ({
       size: v.size,
       colorName: v.color_name,

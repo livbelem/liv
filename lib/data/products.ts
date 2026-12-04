@@ -1,6 +1,7 @@
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { createPublicClient } from "@/lib/supabase/public";
+import { sortSizes } from "@/lib/sizes";
 import { isSupabaseConfigured } from "@/lib/supabase/is-configured";
 import type { ProductWithRelations } from "@/lib/database.types";
 
@@ -108,6 +109,19 @@ export const getProductBySlug = cache(async function getProductBySlug(
   return data as unknown as ProductWithRelations;
 });
 
+/** Tamanhos que existem em produtos ativos, na ordem padrão (para o filtro da loja). */
+export async function getAllSizes(): Promise<string[]> {
+  if (!isSupabaseConfigured()) return [];
+  const supabase = createPublicClient();
+  const { data, error } = await supabase
+    .from("product_variants")
+    .select("size, product:products!inner(status)")
+    .eq("product.status", "active");
+
+  if (error) throw error;
+  return sortSizes(Array.from(new Set((data ?? []).map((v) => v.size))));
+}
+
 export async function getAllColors() {
   if (!isSupabaseConfigured()) return [];
   const supabase = createPublicClient();
@@ -144,7 +158,7 @@ export async function getAdminProductsList(): Promise<AdminProductListItem[]> {
 }
 
 export function getAvailableSizes(variants: { size: string }[]): string[] {
-  return Array.from(new Set(variants.map((v) => v.size)));
+  return sortSizes(Array.from(new Set(variants.map((v) => v.size))));
 }
 
 export function getAvailableColors(

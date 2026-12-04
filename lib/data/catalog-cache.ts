@@ -1,5 +1,5 @@
 import { unstable_cache } from "next/cache";
-import { getAllColors, getCategories, getProducts, type ProductFilters } from "./products";
+import { getAllColors, getAllSizes, getCategories, getProducts, type ProductFilters } from "./products";
 import { getCategoryBanner } from "./banners";
 import { CATALOG_TAG } from "@/lib/revalidate-store";
 
@@ -20,6 +20,12 @@ export const getCachedCategories = unstable_cache(
 export const getCachedColors = unstable_cache(
   async () => getAllColors(),
   ["store-colors"],
+  options
+);
+
+export const getCachedSizes = unstable_cache(
+  async () => getAllSizes(),
+  ["store-sizes"],
   options
 );
 

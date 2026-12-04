@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Trash2, Plus, Settings2 } from "lucide-react";
+import { Trash2, Plus, Settings2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -16,7 +16,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
-import { SIZE_OPTIONS, type ProductInput } from "@/lib/validations/product";
+import { type ProductInput } from "@/lib/validations/product";
+import { SIZE_GROUPS, normalizeSize, sizeKey, sortSizes } from "@/lib/sizes";
 import { ColorPhotoList } from "@/components/admin/color-photo-list";
 import { CategoryManagerDialog } from "@/components/admin/category-manager-dialog";
 import {
@@ -97,7 +98,10 @@ export function ProductForm({
         photos: c.photos,
       })) ?? []
   );
-  const [sizes, setSizes] = useState<string[]>(defaultValues?.sizes ?? []);
+  const [sizes, setSizes] = useState<string[]>(() => sortSizes(defaultValues?.sizes ?? []));
+  const [customSize, setCustomSize] = useState("");
+  const presetKeys = new Set(SIZE_GROUPS.flatMap((g) => g.sizes.map(sizeKey)));
+  const customSizes = sizes.filter((s) => !presetKeys.has(sizeKey(s)));
   // estoque por "tamanho__chaveDaCor"; string para permitir apagar o campo e digitar
   const [stock, setStock] = useState<Record<string, string>>(() => {
     const map: Record<string, string> = {};
@@ -144,10 +148,29 @@ export function ProductForm({
     setColors((prev) => prev.filter((_, i) => i !== index));
   }
 
+  function hasSize(size: string) {
+    const key = sizeKey(size);
+    return sizes.some((s) => sizeKey(s) === key);
+  }
+
   function toggleSize(size: string) {
+    const key = sizeKey(size);
     setSizes((prev) =>
-      prev.includes(size) ? prev.filter((s) => s !== size) : [...prev, size]
+      prev.some((s) => sizeKey(s) === key)
+        ? prev.filter((s) => sizeKey(s) !== key)
+        : sortSizes([...prev, size])
     );
+  }
+
+  function addCustomSize() {
+    const size = normalizeSize(customSize);
+    if (!size) return;
+    if (hasSize(size)) {
+      toast.error(`O tamanho ${size} já está na lista.`);
+      return;
+    }
+    setSizes((prev) => sortSizes([...prev, size]));
+    setCustomSize("");
   }
 
   function getStockText(size: string, colorKey: string) {
@@ -214,7 +237,7 @@ export function ProductForm({
         hex: c.hex,
         photos: c.photos,
       })),
-      sizes,
+      sizes: sortSizes(sizes),
       stock: colors.flatMap((c) =>
         sizes.map((size) => ({
           size,
@@ -437,22 +460,76 @@ export function ProductForm({
 
       <section className="rounded-lg border border-border bg-background p-6">
         <h2 className="font-heading text-lg">Tamanhos disponíveis</h2>
-        <div className="mt-4 flex flex-wrap gap-2">
-          {SIZE_OPTIONS.map((size) => (
-            <button
-              key={size}
-              type="button"
-              onClick={() => toggleSize(size)}
-              className={cn(
-                "flex h-10 min-w-10 items-center justify-center rounded-md border px-3 text-sm font-medium",
-                sizes.includes(size)
-                  ? "border-primary bg-primary text-primary-foreground"
-                  : "border-border hover:bg-muted"
-              )}
-            >
-              {size}
-            </button>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Marque os tamanhos da peça ou digite outro (ex.: 52, P/M, 2 anos).
+        </p>
+
+        <div className="mt-4 space-y-3">
+          {SIZE_GROUPS.map((group) => (
+            <div key={group.label} className="flex flex-wrap items-center gap-2">
+              <span className="w-24 shrink-0 text-xs text-muted-foreground">{group.label}</span>
+              {group.sizes.map((size) => (
+                <button
+                  key={size}
+                  type="button"
+                  onClick={() => toggleSize(size)}
+                  aria-pressed={hasSize(size)}
+                  className={cn(
+                    "flex h-10 min-w-10 items-center justify-center rounded-md border px-3 text-sm font-medium",
+                    hasSize(size)
+                      ? "border-primary bg-primary text-primary-foreground"
+                      : "border-border hover:bg-muted"
+                  )}
+                >
+                  {size}
+                </button>
+              ))}
+            </div>
           ))}
+
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="w-24 shrink-0 text-xs text-muted-foreground">Outro</span>
+            {customSizes.map((size) => (
+              <span
+                key={size}
+                className="flex h-10 items-center gap-1 rounded-md border border-primary bg-primary pl-3 pr-1.5 text-sm font-medium text-primary-foreground"
+              >
+                {size}
+                <button
+                  type="button"
+                  onClick={() => toggleSize(size)}
+                  className="flex size-6 items-center justify-center rounded hover:bg-white/15"
+                  aria-label={`Remover tamanho ${size}`}
+                >
+                  <X className="size-3.5" />
+                </button>
+              </span>
+            ))}
+            <Input
+              value={customSize}
+              onChange={(e) => setCustomSize(e.target.value)}
+              onKeyDown={(e) => {
+                // Enter adiciona o tamanho em vez de enviar o formulário do produto
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  addCustomSize();
+                }
+              }}
+              placeholder="Outro tamanho"
+              maxLength={12}
+              className="h-10 w-36"
+              aria-label="Outro tamanho"
+            />
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={addCustomSize}
+              disabled={!customSize.trim()}
+            >
+              <Plus className="size-4" /> Adicionar
+            </Button>
+          </div>
         </div>
       </section>
 

@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import { useCart } from "@/store/cart";
 import { toast } from "sonner";
 import type { ProductVariant } from "@/lib/database.types";
+import { compareSizes } from "@/lib/sizes";
 
 export function VariantSelector({
   productSlug,
@@ -37,7 +38,10 @@ export function VariantSelector({
   const [quantity, setQuantity] = useState(1);
 
   const sizesForColor = useMemo(
-    () => variants.filter((v) => v.color_name === selectedColor),
+    () =>
+      variants
+        .filter((v) => v.color_name === selectedColor)
+        .sort((a, b) => compareSizes(a.size, b.size)),
     [variants, selectedColor]
   );
 

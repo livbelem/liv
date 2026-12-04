@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
-import { SIZE_OPTIONS } from "@/lib/validations/product";
+import { sortSizes } from "@/lib/sizes";
 import { setVariantStock } from "@/app/admin/(dashboard)/estoque/actions";
 import type { InventoryProduct } from "@/lib/data/stock";
 
@@ -153,9 +153,7 @@ export function InventoryTable({ products }: { products: InventoryProduct[] }) {
             {rows.map((p) => {
               const isOpen = expanded.has(p.id);
               const colors = Array.from(new Set(p.variants.map((v) => v.color_name)));
-              const sizes = Array.from(new Set(p.variants.map((v) => v.size))).sort(
-                (a, b) => SIZE_OPTIONS.indexOf(a as never) - SIZE_OPTIONS.indexOf(b as never)
-              );
+              const sizes = sortSizes(Array.from(new Set(p.variants.map((v) => v.size))));
 
               return (
                 <Fragment key={p.id}>

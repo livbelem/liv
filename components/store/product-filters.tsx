@@ -5,14 +5,15 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { Category } from "@/lib/database.types";
 
-const SIZES = ["PP", "P", "M", "G", "GG", "XG"];
-
 export function ProductFilters({
   categories,
   colors,
+  sizes,
 }: {
   categories: Category[];
   colors: { name: string; hex: string | null }[];
+  /** tamanhos que existem nos produtos ativos, já na ordem padrão */
+  sizes: string[];
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -58,15 +59,16 @@ export function ProductFilters({
         </div>
       </div>
 
+      {sizes.length > 0 && (
       <div>
         <h3 className="mb-3 text-sm font-medium">Tamanho</h3>
         <div className="flex flex-wrap gap-2">
-          {SIZES.map((size) => (
+          {sizes.map((size) => (
             <button
               key={size}
               onClick={() => updateParam("tamanho", size)}
               className={cn(
-                "flex size-9 items-center justify-center rounded-md border text-xs font-medium transition-colors",
+                "flex h-9 min-w-9 items-center justify-center rounded-md border px-2 text-xs font-medium transition-colors",
                 activeSize === size
                   ? "border-primary bg-primary text-primary-foreground"
                   : "border-border hover:bg-muted"
@@ -77,6 +79,7 @@ export function ProductFilters({
           ))}
         </div>
       </div>
+      )}
 
       {colors.length > 0 && (
         <div>

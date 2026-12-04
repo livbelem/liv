@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import {
   getCachedCategories,
   getCachedColors,
+  getCachedSizes,
   getCachedProducts,
   getCachedCategoryBanner,
 } from "@/lib/data/catalog-cache";
@@ -19,9 +20,10 @@ export default async function ProductsPage({
   searchParams: Promise<{ categoria?: string; tamanho?: string; cor?: string }>;
 }) {
   const params = await searchParams;
-  const [categories, colors, products] = await Promise.all([
+  const [categories, colors, sizes, products] = await Promise.all([
     getCachedCategories(),
     getCachedColors(),
+    getCachedSizes(),
     getCachedProducts({
       categorySlug: params.categoria || undefined,
       size: params.tamanho || undefined,
@@ -45,7 +47,7 @@ export default async function ProductsPage({
 
       <div className="mt-8 grid grid-cols-1 gap-10 md:grid-cols-[220px_1fr]">
         <aside className="md:sticky md:top-24 md:h-fit">
-          <ProductFilters categories={categories} colors={colors} />
+          <ProductFilters categories={categories} colors={colors} sizes={sizes} />
         </aside>
 
         <div>
