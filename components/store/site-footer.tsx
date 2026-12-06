@@ -1,11 +1,11 @@
 import Link from "next/link";
 import { Lock } from "lucide-react";
-import { getCachedCategories } from "@/lib/data/catalog-cache";
+import { getCachedCategoriesInStock } from "@/lib/data/catalog-cache";
 
 const PAYMENT_METHODS = ["Pix", "Cartão de crédito", "Boleto"];
 
 export async function SiteFooter() {
-  const categories = await getCachedCategories();
+  const categories = await getCachedCategoriesInStock();
 
   return (
     <footer className="mt-20 border-t border-border bg-[color:var(--liv-cream)] sm:mt-24">

@@ -40,3 +40,20 @@ export const getCachedStoreBanners = unstable_cache(
   ["store-banners"],
   options
 );
+
+/**
+ * Categorias que têm pelo menos um produto ativo com estoque positivo
+ * (para a vitrine não mostrar categorias vazias).
+ */
+export async function getCachedCategoriesInStock() {
+  const [categories, products] = await Promise.all([
+    getCachedCategories(),
+    getCachedProducts({}),
+  ]);
+  const withStock = new Set(
+    products
+      .filter((p) => p.category_id && p.variants.some((v) => v.stock_quantity > 0))
+      .map((p) => p.category_id)
+  );
+  return categories.filter((c) => withStock.has(c.id));
+}

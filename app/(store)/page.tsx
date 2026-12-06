@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Truck, RefreshCw, ShieldCheck, CreditCard } from "lucide-react";
 import {
-  getCachedCategories,
+  getCachedCategoriesInStock,
   getCachedProducts,
   getCachedStoreBanners,
 } from "@/lib/data/catalog-cache";
@@ -27,7 +27,7 @@ const BENEFITS = [
 
 export default async function HomePage() {
   const [categories, banners, products] = await Promise.all([
-    getCachedCategories(),
+    getCachedCategoriesInStock(),
     getCachedStoreBanners(),
     getCachedProducts({}),
   ]);

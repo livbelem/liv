@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { getCachedCategories, getCachedStoreBanners } from "@/lib/data/catalog-cache";
+import { getCachedCategoriesInStock, getCachedStoreBanners } from "@/lib/data/catalog-cache";
 import { MobileNav } from "./mobile-nav";
 import { CartButton } from "./cart-button";
 import { SearchForm } from "./search-form";
@@ -13,7 +13,7 @@ const DEFAULT_ANNOUNCEMENT = {
 
 export async function SiteHeader() {
   const [categories, banners] = await Promise.all([
-    getCachedCategories(),
+    getCachedCategoriesInStock(),
     getCachedStoreBanners(),
   ]);
 
