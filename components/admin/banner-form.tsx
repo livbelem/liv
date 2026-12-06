@@ -15,6 +15,11 @@ import {
 } from "@/components/ui/select";
 import { ImageUploader } from "@/components/admin/image-uploader";
 import { createBanner, updateBanner } from "@/app/admin/(dashboard)/banners/actions";
+import {
+  BANNER_PLACEMENTS,
+  PLACEMENT_INFO,
+  type BannerPlacement,
+} from "@/lib/banner-placements";
 import type { BannerInput } from "@/lib/validations/banner";
 import type { Category } from "@/lib/database.types";
 
@@ -22,51 +27,71 @@ export function BannerForm({
   categories,
   bannerId,
   defaultValues,
+  initialPlacement = "hero",
 }: {
   categories: Category[];
   bannerId?: string;
   defaultValues?: BannerInput;
+  initialPlacement?: BannerPlacement;
 }) {
   const router = useRouter();
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
+  const [placement, setPlacement] = useState<BannerPlacement>(
+    defaultValues?.placement ?? initialPlacement
+  );
   const [title, setTitle] = useState(defaultValues?.title ?? "");
-  const [imageUrl, setImageUrl] = useState<string | null>(defaultValues?.imageUrl ?? null);
+  const [imageUrl, setImageUrl] = useState<string | null>(defaultValues?.imageUrl || null);
+  const [mobileImageUrl, setMobileImageUrl] = useState<string | null>(
+    defaultValues?.mobileImageUrl || null
+  );
   const [linkUrl, setLinkUrl] = useState(defaultValues?.linkUrl ?? "");
   const [categoryId, setCategoryId] = useState<string | undefined>(
     defaultValues?.categoryId ?? undefined
   );
   const [active, setActive] = useState(defaultValues?.active ?? true);
 
+  const info = PLACEMENT_INFO[placement];
+  const isAnnouncement = placement === "announcement";
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setFormError(null);
 
-    if (!title.trim()) {
-      setFormError("Informe um título.");
+    if (title.trim().length < 2) {
+      setFormError(isAnnouncement ? "Escreva o texto do aviso." : "Informe um título.");
       return;
     }
-    if (!imageUrl) {
-      setFormError("Envie uma imagem para o banner.");
+    if (info.needsImage && !imageUrl) {
+      setFormError("Envie a imagem do banner.");
+      return;
+    }
+    if (info.needsCategory && !categoryId) {
+      setFormError("Escolha a categoria.");
+      return;
+    }
+    const link = linkUrl.trim();
+    if (link && !link.startsWith("/") && !/^https?:\/\//i.test(link)) {
+      setFormError("O link deve começar com / (página da loja) ou https://");
       return;
     }
 
     const payload: BannerInput = {
+      placement,
       title: title.trim(),
-      imageUrl,
-      linkUrl: linkUrl || undefined,
-      categoryId: categoryId ?? null,
+      imageUrl: imageUrl ?? undefined,
+      mobileImageUrl: info.mobileSize ? mobileImageUrl : null,
+      linkUrl: link || undefined,
+      categoryId: info.needsCategory ? categoryId ?? null : null,
       active,
     };
 
     setSubmitting(true);
-    const result = bannerId
-      ? await updateBanner(bannerId, payload)
-      : await createBanner(payload);
+    const result = bannerId ? await updateBanner(bannerId, payload) : await createBanner(payload);
 
     if (!result.ok) {
-      toast.error(result.error ?? "Não foi possível salvar o banner.");
+      setFormError(result.error ?? "Não foi possível salvar o banner.");
       setSubmitting(false);
       return;
     }
@@ -77,58 +102,98 @@ export function BannerForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="max-w-2xl space-y-6">
-      <div className="space-y-1.5">
-        <Label>Imagem do banner</Label>
-        <ImageUploader
-          bucket="banners"
-          value={imageUrl}
-          onChange={setImageUrl}
-          aspect="aspect-[21/9]"
-        />
-        <p className="text-xs text-muted-foreground">
-          Recomendado: imagem larga (proporção ~21:9), boa pra topo de página.
-        </p>
-      </div>
-
-      <div className="space-y-1.5">
-        <Label htmlFor="title">Título</Label>
-        <Input
-          id="title"
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          placeholder="Nova coleção de verão"
-        />
-      </div>
-
-      <div className="space-y-1.5">
-        <Label htmlFor="linkUrl">Link (opcional)</Label>
-        <Input
-          id="linkUrl"
-          value={linkUrl}
-          onChange={(e) => setLinkUrl(e.target.value)}
-          placeholder="/produtos?categoria=vestidos"
-        />
-      </div>
-
+    <form onSubmit={handleSubmit} className="max-w-3xl space-y-6">
       <div className="space-y-1.5">
         <Label>Onde aparece</Label>
-        <Select
-          value={categoryId ?? "home"}
-          onValueChange={(v) => setCategoryId(v === "home" ? undefined : v)}
-        >
+        <Select value={placement} onValueChange={(v) => setPlacement(v as BannerPlacement)}>
           <SelectTrigger className="w-full">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="home">Carrossel da home</SelectItem>
-            {categories.map((c) => (
-              <SelectItem key={c.id} value={c.id}>
-                Topo da categoria — {c.name}
+            {BANNER_PLACEMENTS.map((p) => (
+              <SelectItem key={p} value={p}>
+                {PLACEMENT_INFO[p].label}
               </SelectItem>
             ))}
           </SelectContent>
         </Select>
+        <p className="text-xs text-muted-foreground">{info.description}</p>
+      </div>
+
+      {info.needsCategory && (
+        <div className="space-y-1.5">
+          <Label>Categoria</Label>
+          <Select value={categoryId} onValueChange={setCategoryId}>
+            <SelectTrigger className="w-full">
+              <SelectValue placeholder="Escolha a categoria" />
+            </SelectTrigger>
+            <SelectContent>
+              {categories.map((c) => (
+                <SelectItem key={c.id} value={c.id}>
+                  {c.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      )}
+
+      {info.needsImage && (
+        <div className="grid grid-cols-1 gap-6 sm:grid-cols-[2fr_1fr]">
+          <div className="space-y-1.5">
+            <Label>{info.mobileSize ? "Imagem para computador" : "Imagem"}</Label>
+            <ImageUploader
+              bucket="banners"
+              value={imageUrl}
+              onChange={setImageUrl}
+              aspect={info.desktopAspect}
+            />
+            <p className="text-xs text-muted-foreground">Tamanho recomendado: {info.desktopSize}.</p>
+          </div>
+
+          {info.mobileSize && (
+            <div className="space-y-1.5">
+              <Label>Imagem para celular (opcional)</Label>
+              <ImageUploader
+                bucket="banners"
+                value={mobileImageUrl}
+                onChange={setMobileImageUrl}
+                aspect={info.mobileAspect}
+              />
+              <p className="text-xs text-muted-foreground">
+                {info.mobileSize}. Sem ela, o celular mostra a imagem de computador recortada.
+              </p>
+            </div>
+          )}
+        </div>
+      )}
+
+      <div className="space-y-1.5">
+        <Label htmlFor="title">{isAnnouncement ? "Texto do aviso" : "Título (descrição da imagem)"}</Label>
+        <Input
+          id="title"
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          maxLength={120}
+          placeholder={
+            isAnnouncement ? "Frete grátis nas compras acima de R$ 299" : "Nova coleção de verão"
+          }
+        />
+        {!isAnnouncement && (
+          <p className="text-xs text-muted-foreground">
+            Não aparece escrito no site: é lido por leitores de tela e pelo Google.
+          </p>
+        )}
+      </div>
+
+      <div className="space-y-1.5">
+        <Label htmlFor="linkUrl">Link ao clicar (opcional)</Label>
+        <Input
+          id="linkUrl"
+          value={linkUrl}
+          onChange={(e) => setLinkUrl(e.target.value)}
+          placeholder="/produtos?categoria=vestidos  ou  /produtos?ofertas=1"
+        />
       </div>
 
       <label className="flex items-center gap-2 text-sm">
@@ -138,7 +203,7 @@ export function BannerForm({
           onChange={(e) => setActive(e.target.checked)}
           className="size-4 rounded border-input"
         />
-        Ativo
+        Ativo (aparece no site)
       </label>
 
       {formError && <p className="text-sm text-destructive">{formError}</p>}

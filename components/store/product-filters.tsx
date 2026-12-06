@@ -35,7 +35,8 @@ export function ProductFilters({
     router.push(`${pathname}?${params.toString()}`, { scroll: false });
   }
 
-  const hasFilters = activeCategory || activeSize || activeColor;
+  const hasFilters =
+    activeCategory || activeSize || activeColor || searchParams.get("busca") || searchParams.get("ofertas");
 
   return (
     <div className="space-y-6">

@@ -1,6 +1,6 @@
 import { unstable_cache } from "next/cache";
 import { getAllColors, getAllSizes, getCategories, getProducts, type ProductFilters } from "./products";
-import { getCategoryBanner } from "./banners";
+import { getStoreBanners } from "./banners";
 import { CATALOG_TAG } from "@/lib/revalidate-store";
 
 /*
@@ -35,8 +35,8 @@ export const getCachedProducts = unstable_cache(
   options
 );
 
-export const getCachedCategoryBanner = unstable_cache(
-  async (categoryId: string) => getCategoryBanner(categoryId),
-  ["store-category-banner"],
+export const getCachedStoreBanners = unstable_cache(
+  async () => getStoreBanners(),
+  ["store-banners"],
   options
 );

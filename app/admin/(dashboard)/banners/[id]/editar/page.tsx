@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { BannerForm } from "@/components/admin/banner-form";
 import { getCategories } from "@/lib/data/products";
 import { getBannerById } from "@/lib/data/banners";
+import { placementOf } from "@/lib/banner-placements";
 import type { BannerInput } from "@/lib/validations/banner";
 
 export default async function EditBannerPage({
@@ -15,8 +16,10 @@ export default async function EditBannerPage({
   if (!banner) notFound();
 
   const defaultValues: BannerInput = {
+    placement: placementOf(banner),
     title: banner.title,
-    imageUrl: banner.image_url,
+    imageUrl: banner.image_url || undefined,
+    mobileImageUrl: banner.mobile_image_url ?? null,
     linkUrl: banner.link_url ?? undefined,
     categoryId: banner.category_id,
     active: banner.active,

@@ -3,7 +3,7 @@ import Image from "next/image";
 import type { ProductWithRelations } from "@/lib/database.types";
 import { ImagePlaceholder } from "./image-placeholder";
 import { PriceTag } from "./price-tag";
-import { getAvailableColors } from "@/lib/data/products";
+import { getAvailableColors } from "@/lib/product-utils";
 
 export function ProductCard({ product }: { product: ProductWithRelations }) {
   const colors = getAvailableColors(product.variants).slice(0, 5);
@@ -37,7 +37,7 @@ export function ProductCard({ product }: { product: ProductWithRelations }) {
         )}
         {product.compare_at_price && product.compare_at_price > product.base_price && (
           <span className="absolute right-2 top-2 rounded-full bg-accent px-2.5 py-1 text-xs font-medium text-accent-foreground">
-            Oferta
+            -{Math.round((1 - product.base_price / product.compare_at_price) * 100)}%
           </span>
         )}
       </div>

@@ -37,8 +37,18 @@ export function MobileNav({ categories }: { categories: Category[] }) {
             onClick={() => setOpen(false)}
             className="rounded-md px-2 py-2.5 text-sm font-medium hover:bg-muted"
           >
-            Todos os produtos
+            Novidades
           </Link>
+          <Link
+            href="/produtos?ofertas=1"
+            onClick={() => setOpen(false)}
+            className="rounded-md px-2 py-2.5 text-sm font-medium text-[color:var(--liv-wine)] hover:bg-muted"
+          >
+            Ofertas
+          </Link>
+          <p className="px-2 pb-1 pt-4 text-[11px] font-medium uppercase tracking-[0.2em] text-muted-foreground">
+            Categorias
+          </p>
           {categories.map((c) => (
             <Link
               key={c.id}

@@ -2,6 +2,7 @@ import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { createPublicClient } from "@/lib/supabase/public";
 import { sortSizes } from "@/lib/sizes";
+import { isOnOffer } from "@/lib/product-utils";
 import { isSupabaseConfigured } from "@/lib/supabase/is-configured";
 import type { ProductWithRelations } from "@/lib/database.types";
 
@@ -12,7 +13,11 @@ export interface ProductFilters {
   minPrice?: number;
   maxPrice?: number;
   search?: string;
+  /** só produtos em promoção (preço antigo maior que o atual) */
+  onlyOffers?: boolean;
 }
+
+
 
 const PRODUCT_SELECT =
   "*, category:categories(*), images:product_images(*), variants:product_variants(*)";
@@ -56,7 +61,9 @@ export async function getProducts(
     query = query.lte("base_price", filters.maxPrice);
   }
   if (filters.search) {
-    query = query.ilike("name", `%${filters.search}%`);
+    // % e _ são curingas no ilike: escapa para buscar o texto literal
+    const term = filters.search.trim().slice(0, 80).replace(/[\\%_]/g, (c) => "\\" + c);
+    if (term) query = query.ilike("name", `%${term}%`);
   }
 
   const { data, error } = await query;
@@ -74,6 +81,9 @@ export async function getProducts(
     products = products.filter((p) =>
       p.variants.some((v) => v.color_name === filters.color)
     );
+  }
+  if (filters.onlyOffers) {
+    products = products.filter(isOnOffer);
   }
 
   return products;
@@ -157,14 +167,5 @@ export async function getAdminProductsList(): Promise<AdminProductListItem[]> {
   return data ?? [];
 }
 
-export function getAvailableSizes(variants: { size: string }[]): string[] {
-  return sortSizes(Array.from(new Set(variants.map((v) => v.size))));
-}
-
-export function getAvailableColors(
-  variants: { color_name: string; color_hex: string | null }[]
-) {
-  const map = new Map<string, string | null>();
-  for (const v of variants) map.set(v.color_name, v.color_hex);
-  return Array.from(map.entries()).map(([name, hex]) => ({ name, hex }));
-}
+// funções puras usadas também no navegador: moradas em lib/product-utils.ts
+export { getAvailableColors, getAvailableSizes, isOnOffer } from "@/lib/product-utils";

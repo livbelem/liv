@@ -1,3 +1,4 @@
+import type { BannerPlacement } from "@/lib/banner-placements";
 // Tipos do banco Supabase. Espelham supabase/migrations/*.sql — se o schema
 // mudar, regenere com `supabase gen types typescript` ou atualize à mão.
 //
@@ -383,6 +384,9 @@ export interface Database {
           position: number;
           active: boolean;
           created_at: string;
+          /** migration 0008; use placementOf() para ler com segurança */
+          placement: BannerPlacement;
+          mobile_image_url: string | null;
         };
         Insert: {
           id?: string;
@@ -390,6 +394,8 @@ export interface Database {
           image_url: string;
           link_url?: string | null;
           category_id?: string | null;
+          placement?: BannerPlacement;
+          mobile_image_url?: string | null;
           position?: number;
           active?: boolean;
           created_at?: string;
