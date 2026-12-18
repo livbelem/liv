@@ -22,6 +22,8 @@ export const checkoutSchema = z.object({
     .min(10, "Telefone inválido")
     .regex(/^\d{10,11}$/, "Informe DDD + telefone, só números"),
   address: shippingAddressSchema,
+  /** pix: com desconto, só Pix no Mercado Pago · cartao: cartão ou boleto, parcelado conforme o valor */
+  paymentOption: z.enum(["pix", "cartao"], { error: "Escolha a forma de pagamento" }),
 });
 
 export type CheckoutInput = z.infer<typeof checkoutSchema>;

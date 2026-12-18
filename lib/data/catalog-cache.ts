@@ -1,6 +1,7 @@
 import { unstable_cache } from "next/cache";
 import { getAllColors, getAllSizes, getCategories, getProducts, type ProductFilters } from "./products";
 import { getStoreBanners } from "./banners";
+import { getStoreSettings } from "./store-settings";
 import { CATALOG_TAG } from "@/lib/revalidate-store";
 
 /*
@@ -57,3 +58,10 @@ export async function getCachedCategoriesInStock() {
   );
   return categories.filter((c) => withStock.has(c.id));
 }
+
+/** Condições de pagamento e frete (Painel → Pagamentos) para a vitrine. */
+export const getCachedStoreSettings = unstable_cache(
+  async () => (await getStoreSettings()).settings,
+  ["store-settings"],
+  options
+);

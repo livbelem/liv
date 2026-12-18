@@ -3,6 +3,8 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getPreferenceClient } from "@/lib/mercadopago";
 import { checkoutSchema, type CheckoutInput } from "@/lib/validations/checkout";
+import { getStoreSettings } from "@/lib/data/store-settings";
+import { orderTotals, pixUnitPrice } from "@/lib/store-settings";
 
 interface CheckoutItemInput {
   variantId: string;
@@ -102,12 +104,24 @@ export async function createCheckoutPreference(
     });
   }
 
-  const subtotal = orderItems.reduce(
-    (sum, i) => sum + i.unit_price * i.quantity,
-    0
+  // condições de Painel → Pagamentos, lidas na hora (sem cache): o valor
+  // cobrado segue sempre a regra em vigor
+  const { settings, ready } = await getStoreSettings(supabase);
+  if (!ready) {
+    console.error("Checkout indisponível: migração 0009_payment_settings pendente.");
+    return {
+      ok: false,
+      error: "Pagamento temporariamente indisponível. Tente novamente mais tarde.",
+    };
+  }
+
+  const option = parsed.data.paymentOption;
+  const lines = orderItems.map((i) => ({ unitPrice: i.unit_price, quantity: i.quantity }));
+  const { subtotal, shipping: shippingCost, discount, total, installments } = orderTotals(
+    lines,
+    option,
+    settings
   );
-  const shippingCost = subtotal >= 299 ? 0 : 24.9;
-  const total = subtotal + shippingCost;
 
   const { data: order, error: orderError } = await supabase
     .from("orders")
@@ -118,6 +132,8 @@ export async function createCheckoutPreference(
       shipping_address: parsed.data.address,
       subtotal,
       shipping_cost: shippingCost,
+      discount,
+      payment_option: option,
       total,
     })
     .select()
@@ -138,6 +154,22 @@ export async function createCheckoutPreference(
 
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
 
+  // Pix: preços com desconto e só Pix liberado no Mercado Pago.
+  // Cartão: preço cheio, Pix fora (para ninguém pagar Pix sem o desconto) e
+  // parcelas limitadas pela faixa de valor do pedido.
+  const isPix = option === "pix";
+  const paymentMethods = isPix
+    ? {
+        excluded_payment_types: [{ id: "credit_card" }, { id: "debit_card" }, { id: "ticket" }],
+        installments: 1,
+      }
+    : {
+        ...(settings.pixDiscountPercent > 0 && {
+          excluded_payment_types: [{ id: "bank_transfer" }],
+        }),
+        installments,
+      };
+
   try {
     const preference = await getPreferenceClient().create({
       body: {
@@ -145,9 +177,11 @@ export async function createCheckoutPreference(
           id: i.variant_id,
           title: `${i.product_name} — ${i.size}/${i.color_name}`,
           quantity: i.quantity,
-          unit_price: i.unit_price,
+          // mesmo arredondamento de pixDiscountFor: soma dos itens = subtotal - discount
+          unit_price: isPix ? pixUnitPrice(i.unit_price, settings) : i.unit_price,
           currency_id: "BRL",
         })),
+        payment_methods: paymentMethods,
         ...(shippingCost > 0 && {
           shipments: { cost: shippingCost, mode: "not_specified" },
         }),

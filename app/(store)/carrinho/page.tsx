@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { CartItemImage, CartItemVariant } from "@/components/store/cart-item-image";
 import { useCart, useCartHydrated, cartSubtotal } from "@/store/cart";
 import { formatBRL } from "@/lib/format";
+import { FreeShippingProgress } from "@/components/store/free-shipping-progress";
 
 export default function CartPage() {
   const { items, setQuantity, removeItem } = useCart();
@@ -102,8 +103,9 @@ export default function CartPage() {
             <span className="text-muted-foreground">Subtotal</span>
             <span className="font-medium">{formatBRL(subtotal)}</span>
           </div>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Frete calculado no checkout.
+          <FreeShippingProgress subtotal={subtotal} className="mt-3" />
+          <p className="mt-3 text-xs text-muted-foreground">
+            Desconto no Pix e parcelamento você escolhe no checkout.
           </p>
           <Button size="lg" className="mt-6 w-full" asChild>
             <Link href="/checkout">Finalizar compra</Link>

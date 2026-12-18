@@ -3,6 +3,7 @@ import Image from "next/image";
 import type { ProductWithRelations } from "@/lib/database.types";
 import { ImagePlaceholder } from "./image-placeholder";
 import { PriceTag } from "./price-tag";
+import { PaymentHints } from "./payment-hints";
 import { getAvailableColors } from "@/lib/product-utils";
 
 export function ProductCard({ product }: { product: ProductWithRelations }) {
@@ -51,6 +52,7 @@ export function ProductCard({ product }: { product: ProductWithRelations }) {
           compareAtPrice={product.compare_at_price}
           size="sm"
         />
+        <PaymentHints price={product.base_price} compact />
         {colors.length > 0 && (
           <div className="flex items-center gap-1 pt-0.5">
             {colors.map((c) => (

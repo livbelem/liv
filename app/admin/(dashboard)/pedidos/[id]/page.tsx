@@ -59,6 +59,18 @@ export default async function AdminOrderDetailPage({
               <span className="text-muted-foreground">Frete</span>
               <span>{order.shipping_cost === 0 ? "Grátis" : formatBRL(order.shipping_cost)}</span>
             </div>
+            {Number(order.discount ?? 0) > 0 && (
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Desconto Pix</span>
+                <span>-{formatBRL(Number(order.discount))}</span>
+              </div>
+            )}
+            {order.payment_option && (
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Escolhido no checkout</span>
+                <span>{order.payment_option === "pix" ? "Pix" : "Cartão ou boleto"}</span>
+              </div>
+            )}
             <div className="flex justify-between text-base font-medium">
               <span>Total</span>
               <span>{formatBRL(order.total)}</span>

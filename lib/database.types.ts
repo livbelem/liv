@@ -257,6 +257,9 @@ export interface Database {
           mp_release_date: string | null;
           subtotal: number;
           shipping_cost: number;
+          /** desconto do Pix (migração 0009; ausente em bancos antigos) */
+          discount?: number;
+          payment_option?: "pix" | "cartao" | null;
           total: number;
           created_at: string;
           updated_at: string;
@@ -277,6 +280,8 @@ export interface Database {
           mp_release_date?: string | null;
           subtotal: number;
           shipping_cost?: number;
+          discount?: number;
+          payment_option?: "pix" | "cartao" | null;
           total: number;
           created_at?: string;
           updated_at?: string;
@@ -419,6 +424,28 @@ export interface Database {
           created_at?: string;
         };
         Update: Partial<Database["public"]["Tables"]["profiles"]["Insert"]>;
+        Relationships: [];
+      };
+      store_settings: {
+        Row: {
+          id: number;
+          free_shipping_min: number;
+          shipping_cost: number;
+          pix_discount_percent: number;
+          installment_rules: { min_amount: number; installments: number }[];
+          installments_interest_free: boolean;
+          updated_at: string;
+        };
+        Insert: {
+          id?: number;
+          free_shipping_min?: number;
+          shipping_cost?: number;
+          pix_discount_percent?: number;
+          installment_rules?: { min_amount: number; installments: number }[];
+          installments_interest_free?: boolean;
+          updated_at?: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["store_settings"]["Insert"]>;
         Relationships: [];
       };
     };

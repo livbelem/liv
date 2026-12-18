@@ -10,6 +10,9 @@ import {
 import { PriceTag } from "@/components/store/price-tag";
 import { VariantSelector } from "@/components/store/variant-selector";
 import { ProductGallery } from "@/components/store/product-gallery";
+import { PaymentHints } from "@/components/store/payment-hints";
+import { useStoreSettings } from "@/components/store/store-settings-provider";
+import { formatBRL } from "@/lib/format";
 import type { ProductWithRelations } from "@/lib/database.types";
 
 export function ProductDetail({ product }: { product: ProductWithRelations }) {
@@ -19,6 +22,7 @@ export function ProductDetail({ product }: { product: ProductWithRelations }) {
       product.variants.some((v) => v.color_name === name && v.stock_quantity > 0)
     ) ?? colors[0];
 
+  const settings = useStoreSettings();
   const [selectedColor, setSelectedColor] = useState<string | undefined>(
     firstAvailableColor
   );
@@ -54,6 +58,7 @@ export function ProductDetail({ product }: { product: ProductWithRelations }) {
           size="lg"
           className="mt-3"
         />
+        <PaymentHints price={product.base_price} className="mt-2" />
 
         {product.description && (
           <p className="mt-4 text-sm leading-relaxed text-muted-foreground">
@@ -85,8 +90,8 @@ export function ProductDetail({ product }: { product: ProductWithRelations }) {
           <AccordionItem value="shipping">
             <AccordionTrigger>Entrega e trocas</AccordionTrigger>
             <AccordionContent>
-              Frete grátis para compras acima de R$ 299. Trocas gratuitas em
-              até 30 dias após o recebimento.
+              Frete grátis para compras a partir de {formatBRL(settings.freeShippingMin)}.
+              Trocas gratuitas em até 7 dias após o recebimento.
             </AccordionContent>
           </AccordionItem>
         </Accordion>

@@ -31,3 +31,10 @@ export function formatDateTime(value: string | Date): string {
     timeZone: "America/Sao_Paulo",
   }).format(date);
 }
+
+/** "R$ 150" para valores redondos, "R$ 149,90" para os demais (textos de vitrine). */
+export function formatBRLShort(value: number): string {
+  return Number.isInteger(value)
+    ? `R$ ${value.toLocaleString("pt-BR")}`
+    : formatBRL(value);
+}

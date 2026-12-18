@@ -4,8 +4,11 @@ import {
   getCachedCategoriesInStock,
   getCachedProducts,
   getCachedStoreBanners,
+  getCachedStoreSettings,
 } from "@/lib/data/catalog-cache";
 import { isOnOffer } from "@/lib/product-utils";
+import { formatBRLShort } from "@/lib/format";
+import type { StoreSettings } from "@/lib/store-settings";
 import { BannerCarousel } from "@/components/store/banner-carousel";
 import { CategoryCircles } from "@/components/store/category-circles";
 import { PromoGrid } from "@/components/store/promo-grid";
@@ -18,19 +21,45 @@ export const revalidate = 60;
 
 const SHELF_SIZE = 12;
 
-const BENEFITS = [
-  { icon: Truck, title: "Frete grátis", desc: "Nas compras acima de R$ 299" },
-  { icon: CreditCard, title: "Pix, cartão ou boleto", desc: "Pagamento via Mercado Pago" },
-  { icon: RefreshCw, title: "Troca fácil", desc: "Em até 30 dias" },
-  { icon: ShieldCheck, title: "Compra segura", desc: "Site protegido" },
-];
+/** Faixa de benefícios, com as condições de Painel → Pagamentos. */
+function benefitsFor(settings: StoreSettings) {
+  const maxInstallments = Math.max(1, ...settings.installmentRules.map((r) => r.installments));
+  const payment =
+    settings.pixDiscountPercent > 0
+      ? {
+          title: `${settings.pixDiscountPercent.toLocaleString("pt-BR")}% off no Pix`,
+          desc:
+            maxInstallments > 1
+              ? `Ou até ${maxInstallments}x${settings.installmentsInterestFree ? " sem juros" : ""} no cartão`
+              : "Ou cartão e boleto pelo Mercado Pago",
+        }
+      : maxInstallments > 1
+        ? {
+            title: `Até ${maxInstallments}x${settings.installmentsInterestFree ? " sem juros" : ""}`,
+            desc: "Pix, cartão ou boleto",
+          }
+        : { title: "Pix, cartão ou boleto", desc: "Pagamento via Mercado Pago" };
+
+  return [
+    {
+      icon: Truck,
+      title: "Frete grátis",
+      desc: `A partir de ${formatBRLShort(settings.freeShippingMin)}`,
+    },
+    { icon: CreditCard, ...payment },
+    { icon: RefreshCw, title: "Troca fácil", desc: "Em até 7 dias" },
+    { icon: ShieldCheck, title: "Compra segura", desc: "Site protegido" },
+  ];
+}
 
 export default async function HomePage() {
-  const [categories, banners, products] = await Promise.all([
+  const [categories, banners, products, settings] = await Promise.all([
     getCachedCategoriesInStock(),
     getCachedStoreBanners(),
     getCachedProducts({}),
+    getCachedStoreSettings(),
   ]);
+  const benefits = benefitsFor(settings);
 
   // produtos já vêm do mais novo para o mais antigo
   const newArrivals = products.slice(0, SHELF_SIZE);
@@ -67,7 +96,7 @@ export default async function HomePage() {
       {/* faixa de benefícios: 2x2 no celular, 4 em linha a partir do tablet */}
       <section className="border-b border-border bg-muted/40">
         <div className="mx-auto grid max-w-7xl grid-cols-2 gap-x-4 gap-y-5 px-4 py-6 sm:px-6 md:grid-cols-4">
-          {BENEFITS.map((item) => (
+          {benefits.map((item) => (
             <div key={item.title} className="flex items-center gap-3">
               <item.icon className="size-6 shrink-0 text-[color:var(--liv-brown)]" strokeWidth={1.5} />
               <div className="min-w-0">

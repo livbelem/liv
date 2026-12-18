@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { CartItemImage, CartItemVariant } from "./cart-item-image";
 import { useCart, cartSubtotal } from "@/store/cart";
 import { formatBRL } from "@/lib/format";
+import { FreeShippingProgress } from "./free-shipping-progress";
 
 export function CartDrawer() {
   const { items, isOpen, close, setQuantity, removeItem } = useCart();
@@ -110,9 +111,7 @@ export function CartDrawer() {
                 <span className="text-muted-foreground">Subtotal</span>
                 <span className="font-medium">{formatBRL(subtotal)}</span>
               </div>
-              <p className="text-xs text-muted-foreground">
-                Frete calculado no checkout.
-              </p>
+              <FreeShippingProgress subtotal={subtotal} />
               <Button size="lg" className="w-full" onClick={close} asChild>
                 <Link href="/checkout">Finalizar compra</Link>
               </Button>

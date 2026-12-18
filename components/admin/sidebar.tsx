@@ -11,6 +11,7 @@ import {
   Users,
   Image as ImageIcon,
   Wallet,
+  CreditCard,
   UserCog,
   LogOut,
 } from "lucide-react";
@@ -25,6 +26,7 @@ const NAV_ITEMS = [
   { href: "/admin/compras", label: "Compras", icon: Truck },
   { href: "/admin/pedidos", label: "Pedidos", icon: ShoppingCart },
   { href: "/admin/financeiro", label: "Financeiro", icon: Wallet },
+  { href: "/admin/pagamentos", label: "Pagamentos", icon: CreditCard },
   { href: "/admin/usuarios", label: "Usuários", icon: UserCog },
 ];
 

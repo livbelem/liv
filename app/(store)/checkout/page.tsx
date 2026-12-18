@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -15,8 +15,12 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
-import { useCart, useCartHydrated, cartSubtotal } from "@/store/cart";
+import { useCart, useCartHydrated } from "@/store/cart";
 import { formatBRL } from "@/lib/format";
+import { orderTotals, round2 } from "@/lib/store-settings";
+import { useStoreSettings } from "@/components/store/store-settings-provider";
+import { formatPercent } from "@/components/store/payment-hints";
+import { cn } from "@/lib/utils";
 import { checkoutSchema, type CheckoutInput } from "@/lib/validations/checkout";
 import { createCheckoutPreference } from "./actions";
 
@@ -30,13 +34,13 @@ export default function CheckoutPage() {
   const router = useRouter();
   const { items } = useCart();
   const hydrated = useCartHydrated();
-  const subtotal = cartSubtotal(items);
-  const shipping = subtotal >= 299 || subtotal === 0 ? 0 : 24.9;
+  const settings = useStoreSettings();
   const [submitting, setSubmitting] = useState(false);
 
   const form = useForm<CheckoutInput>({
     resolver: zodResolver(checkoutSchema),
     defaultValues: {
+      paymentOption: settings.pixDiscountPercent > 0 ? "pix" : "cartao",
       customerName: "",
       email: "",
       phone: "",
@@ -51,6 +55,35 @@ export default function CheckoutPage() {
       },
     },
   });
+
+  // mesmas contas do servidor (lib/store-settings.ts): o que aparece aqui é o que será cobrado
+  const option = useWatch({ control: form.control, name: "paymentOption" });
+  const lines = items.map((i) => ({ unitPrice: i.unitPrice, quantity: i.quantity }));
+  const pixTotals = orderTotals(lines, "pix", settings);
+  const cardTotals = orderTotals(lines, "cartao", settings);
+  const totals = option === "pix" ? pixTotals : cardTotals;
+  const hasPixDiscount = settings.pixDiscountPercent > 0;
+  const interest = settings.installmentsInterestFree ? " sem juros" : "";
+
+  const paymentChoices = [
+    {
+      value: "pix" as const,
+      title: hasPixDiscount
+        ? `Pix — ${formatPercent(settings.pixDiscountPercent)} de desconto`
+        : "Pix",
+      detail: `${formatBRL(pixTotals.total)} à vista`,
+    },
+    {
+      value: "cartao" as const,
+      title: "Cartão de crédito ou boleto",
+      detail:
+        cardTotals.installments > 1
+          ? `${formatBRL(cardTotals.total)} em até ${cardTotals.installments}x de ${formatBRL(
+              round2(cardTotals.total / cardTotals.installments)
+            )}${interest}`
+          : `${formatBRL(cardTotals.total)} à vista`,
+    },
+  ];
 
   useEffect(() => {
     // só depois de ler a sacola do navegador; antes disso ela parece vazia
@@ -245,6 +278,48 @@ export default function CheckoutPage() {
               </div>
             </section>
 
+            <section className="space-y-4">
+              <h2 className="font-heading text-lg">Forma de pagamento</h2>
+              <FormField
+                control={form.control}
+                name="paymentOption"
+                render={({ field }) => (
+                  <FormItem>
+                    <div role="radiogroup" aria-label="Forma de pagamento" className="grid gap-3 sm:grid-cols-2">
+                      {paymentChoices.map((choice) => {
+                        const selected = field.value === choice.value;
+                        return (
+                          <label
+                            key={choice.value}
+                            className={cn(
+                              "flex cursor-pointer items-start gap-3 rounded-lg border p-4 transition-colors",
+                              selected
+                                ? "border-[color:var(--liv-brown)] bg-muted/40"
+                                : "border-border hover:border-foreground/30"
+                            )}
+                          >
+                            <input
+                              type="radio"
+                              name={field.name}
+                              value={choice.value}
+                              checked={selected}
+                              onChange={() => field.onChange(choice.value)}
+                              className="mt-1 size-4 accent-[color:var(--liv-brown)]"
+                            />
+                            <span className="space-y-0.5">
+                              <span className="block text-sm font-medium">{choice.title}</span>
+                              <span className="block text-xs text-muted-foreground">{choice.detail}</span>
+                            </span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </section>
+
             <Button type="submit" size="lg" className="w-full" disabled={submitting}>
               {submitting ? "Redirecionando para pagamento..." : "Ir para pagamento"}
             </Button>
@@ -266,20 +341,38 @@ export default function CheckoutPage() {
           <div className="space-y-1 border-t border-border pt-3 text-sm">
             <div className="flex justify-between">
               <span className="text-muted-foreground">Subtotal</span>
-              <span>{formatBRL(subtotal)}</span>
+              <span>{formatBRL(totals.subtotal)}</span>
             </div>
             <div className="flex justify-between">
               <span className="text-muted-foreground">Frete</span>
-              <span>{shipping === 0 ? "Grátis" : formatBRL(shipping)}</span>
+              <span>{totals.shipping === 0 ? "Grátis" : formatBRL(totals.shipping)}</span>
             </div>
+            {totals.discount > 0 && (
+              <div className="flex justify-between text-[color:var(--liv-wine)]">
+                <span>Desconto Pix ({formatPercent(settings.pixDiscountPercent)})</span>
+                <span>-{formatBRL(totals.discount)}</span>
+              </div>
+            )}
             <div className="flex justify-between pt-1 text-base font-medium">
               <span>Total</span>
-              <span>{formatBRL(subtotal + shipping)}</span>
+              <span>{formatBRL(totals.total)}</span>
             </div>
+            {option === "cartao" && totals.installments > 1 && (
+              <p className="text-right text-xs text-muted-foreground">
+                ou {totals.installments}x de {formatBRL(round2(totals.total / totals.installments))}
+                {interest}
+              </p>
+            )}
           </div>
+          {totals.shipping > 0 && (
+            <p className="text-xs text-muted-foreground">
+              Frete grátis a partir de {formatBRL(settings.freeShippingMin)} em produtos.
+            </p>
+          )}
           <p className="text-xs text-muted-foreground">
-            Você será redirecionado ao Mercado Pago para concluir o pagamento
-            com Pix, cartão ou boleto.
+            {option === "pix"
+              ? "Você será redirecionado ao Mercado Pago para pagar com Pix."
+              : "Você será redirecionado ao Mercado Pago para pagar com cartão ou boleto."}
           </p>
         </div>
       </div>

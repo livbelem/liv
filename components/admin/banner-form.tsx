@@ -176,7 +176,7 @@ export function BannerForm({
           onChange={(e) => setTitle(e.target.value)}
           maxLength={120}
           placeholder={
-            isAnnouncement ? "Frete grátis nas compras acima de R$ 299" : "Nova coleção de verão"
+            isAnnouncement ? "Frete grátis a partir de R$ 150 · 10% off no Pix" : "Nova coleção de verão"
           }
         />
         {!isAnnouncement && (

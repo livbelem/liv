@@ -1,25 +1,32 @@
 import Link from "next/link";
-import { getCachedCategoriesInStock, getCachedStoreBanners } from "@/lib/data/catalog-cache";
+import {
+  getCachedCategoriesInStock,
+  getCachedStoreBanners,
+  getCachedStoreSettings,
+} from "@/lib/data/catalog-cache";
+import { formatBRLShort } from "@/lib/format";
 import { MobileNav } from "./mobile-nav";
 import { CartButton } from "./cart-button";
 import { SearchForm } from "./search-form";
 import { AnnouncementBar } from "./announcement-bar";
 
-const DEFAULT_ANNOUNCEMENT = {
-  id: "default",
-  text: "Frete grátis nas compras acima de R$ 299 · Troca fácil em até 30 dias",
-  link: null,
-};
-
 export async function SiteHeader() {
-  const [categories, banners] = await Promise.all([
+  const [categories, banners, settings] = await Promise.all([
     getCachedCategoriesInStock(),
     getCachedStoreBanners(),
+    getCachedStoreSettings(),
   ]);
+
+  // sem aviso cadastrado no painel: mostra as condições atuais da loja
+  const defaultAnnouncement = {
+    id: "default",
+    text: `Frete grátis a partir de ${formatBRLShort(settings.freeShippingMin)} · Troca fácil em até 7 dias`,
+    link: null,
+  };
 
   const announcements = banners.announcement.length
     ? banners.announcement.map((b) => ({ id: b.id, text: b.title, link: b.link_url }))
-    : [DEFAULT_ANNOUNCEMENT];
+    : [defaultAnnouncement];
 
   const navLink =
     "shrink-0 whitespace-nowrap py-3 text-sm font-medium text-foreground/75 transition-colors hover:text-foreground";
