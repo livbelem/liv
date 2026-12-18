@@ -434,6 +434,8 @@ export interface Database {
           pix_discount_percent: number;
           installment_rules: { min_amount: number; installments: number }[];
           installments_interest_free: boolean;
+          /** migração 0010 */
+          max_installments?: number;
           updated_at: string;
         };
         Insert: {
@@ -443,6 +445,7 @@ export interface Database {
           pix_discount_percent?: number;
           installment_rules?: { min_amount: number; installments: number }[];
           installments_interest_free?: boolean;
+          max_installments?: number;
           updated_at?: string;
         };
         Update: Partial<Database["public"]["Tables"]["store_settings"]["Insert"]>;

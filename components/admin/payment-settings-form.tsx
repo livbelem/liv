@@ -52,6 +52,7 @@ export function PaymentSettingsForm({
   const [shippingCost, setShippingCost] = useState(toText(initial.shippingCost));
   const [pixDiscount, setPixDiscount] = useState(toText(initial.pixDiscountPercent));
   const [interestFree, setInterestFree] = useState(initial.installmentsInterestFree);
+  const [maxInstallments, setMaxInstallments] = useState(String(initial.maxInstallments));
   const [rules, setRules] = useState<RuleRow[]>(() =>
     initial.installmentRules.map((r) => ({
       key: nextKey++,
@@ -66,6 +67,7 @@ export function PaymentSettingsForm({
     shippingCost: parseNumber(shippingCost) || 0,
     pixDiscountPercent: Math.min(50, Math.max(0, parseNumber(pixDiscount) || 0)),
     installmentsInterestFree: interestFree,
+    maxInstallments: Number(maxInstallments),
     installmentRules: normalizeRules(
       rules.map((r) => ({ minAmount: parseNumber(r.minAmount), installments: Number(r.installments) }))
     ),
@@ -94,6 +96,7 @@ export function PaymentSettingsForm({
       shippingCost: parseNumber(shippingCost),
       pixDiscountPercent: parseNumber(pixDiscount),
       installmentsInterestFree: interestFree,
+      maxInstallments: Number(maxInstallments),
       installmentRules: rules.map((r) => ({
         minAmount: parseNumber(r.minAmount),
         installments: Number(r.installments),
@@ -141,14 +144,32 @@ export function PaymentSettingsForm({
           <div>
             <h2 className="font-heading text-lg">Parcelamento no cartão</h2>
             <p className="text-sm text-muted-foreground">
-              Abaixo da primeira faixa, o cartão é só à vista (1x). O valor considerado é a soma dos
-              produtos (sem o frete), igual ao que aparece na página do produto.
+              O cliente pode parcelar qualquer valor até o máximo abaixo, com os juros do cartão.
+              As faixas dizem a partir de quanto a loja anuncia as parcelas como sem juros. O valor
+              considerado é a soma dos produtos (sem o frete), igual à página do produto.
             </p>
           </div>
 
+          <div className="max-w-xs space-y-1.5">
+            <Label htmlFor="max-inst">Parcelas máximas no cartão (qualquer valor)</Label>
+            <select
+              id="max-inst"
+              value={maxInstallments}
+              onChange={(e) => setMaxInstallments(e.target.value)}
+              className="flex h-9 w-28 rounded-md border border-input bg-background px-3 text-sm"
+            >
+              {Array.from({ length: MAX_INSTALLMENTS }, (_, i) => i + 1).map((n) => (
+                <option key={n} value={n}>
+                  {n === 1 ? "1x (à vista)" : `${n}x`}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <p className="pt-1 text-sm font-medium">Faixas sem juros</p>
           <div className="space-y-2">
             {rules.length === 0 && (
-              <p className="text-sm text-muted-foreground">Nenhuma faixa: cartão sempre à vista.</p>
+              <p className="text-sm text-muted-foreground">Nenhuma faixa: nada anunciado como sem juros.</p>
             )}
             {rules.map((rule) => (
               <div key={rule.key} className="flex flex-wrap items-end gap-3">
@@ -286,8 +307,15 @@ export function PaymentSettingsForm({
                       {formatBRL(card.total)}
                       <span className="block text-muted-foreground">
                         {card.installments > 1
-                          ? `até ${card.installments}x de ${formatBRL(round2(card.total / card.installments))}`
-                          : "só à vista"}
+                          ? `${card.installments}x de ${formatBRL(round2(card.total / card.installments))}${
+                              draft.installmentsInterestFree ? " sem juros" : ""
+                            }`
+                          : card.cardMaxInstallments > 1
+                            ? null
+                            : "só à vista"}
+                        {card.cardMaxInstallments > card.installments && (
+                          <span className="block">até {card.cardMaxInstallments}x com juros</span>
+                        )}
                       </span>
                     </td>
                   </tr>

@@ -64,6 +64,13 @@ export default function CheckoutPage() {
   const totals = option === "pix" ? pixTotals : cardTotals;
   const hasPixDiscount = settings.pixDiscountPercent > 0;
   const interest = settings.installmentsInterestFree ? " sem juros" : "";
+  // fora da faixa, o cartão ainda parcela até o máximo, com os juros do cartão
+  const extraInstallments =
+    cardTotals.cardMaxInstallments > cardTotals.installments
+      ? cardTotals.installments > 1
+        ? ` · ou até ${cardTotals.cardMaxInstallments}x com juros`
+        : ` ou em até ${cardTotals.cardMaxInstallments}x com juros`
+      : "";
 
   const paymentChoices = [
     {
@@ -80,8 +87,8 @@ export default function CheckoutPage() {
         cardTotals.installments > 1
           ? `${formatBRL(cardTotals.total)} em até ${cardTotals.installments}x de ${formatBRL(
               round2(cardTotals.total / cardTotals.installments)
-            )}${interest}`
-          : `${formatBRL(cardTotals.total)} à vista`,
+            )}${interest}${extraInstallments}`
+          : `${formatBRL(cardTotals.total)} à vista${extraInstallments}`,
     },
   ];
 
@@ -361,6 +368,12 @@ export default function CheckoutPage() {
               <p className="text-right text-xs text-muted-foreground">
                 ou {totals.installments}x de {formatBRL(round2(totals.total / totals.installments))}
                 {interest}
+              </p>
+            )}
+            {option === "cartao" && totals.cardMaxInstallments > totals.installments && (
+              <p className="text-right text-xs text-muted-foreground">
+                {totals.installments > 1 ? "ou até" : "ou em até"} {totals.cardMaxInstallments}x com
+                juros do cartão
               </p>
             )}
           </div>

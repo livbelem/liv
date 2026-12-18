@@ -35,12 +35,20 @@ export async function saveStoreSettings(input: StoreSettingsInput): Promise<Acti
         data.installmentRules.map((r) => ({ minAmount: round2(r.minAmount), installments: r.installments }))
       ),
       installments_interest_free: data.installmentsInterestFree,
+      max_installments: data.maxInstallments,
       updated_at: new Date().toISOString(),
     })
     .eq("id", 1)
     .select("id");
 
   if (error) {
+    if (/max_installments/.test(error.message)) {
+      return {
+        ok: false,
+        error:
+          "Falta preparar o banco: rode supabase/migrations/0010_max_installments.sql no SQL Editor do Supabase.",
+      };
+    }
     if (/store_settings/.test(error.message) && /exist|schema cache/i.test(error.message)) {
       return {
         ok: false,

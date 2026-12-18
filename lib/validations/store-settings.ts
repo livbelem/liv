@@ -29,6 +29,11 @@ export const storeSettingsSchema = z
       )
       .max(11, "Faixas demais"),
     installmentsInterestFree: z.boolean(),
+    maxInstallments: z
+      .number()
+      .int("Parcelas devem ser um número inteiro")
+      .min(1, "Use pelo menos 1x")
+      .max(MAX_INSTALLMENTS, `No máximo ${MAX_INSTALLMENTS}x`),
   })
   .superRefine((data, ctx) => {
     // ordem crescente: compra maior nunca pode ter menos parcelas que uma menor

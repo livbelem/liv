@@ -14,9 +14,11 @@ export interface StoreSettings {
   freeShippingMin: number;
   shippingCost: number;
   pixDiscountPercent: number;
-  /** ordenadas pelo valor mínimo; abaixo da primeira faixa é só à vista */
+  /** faixas de parcelas sem juros, ordenadas pelo valor mínimo */
   installmentRules: InstallmentRule[];
   installmentsInterestFree: boolean;
+  /** parcelas máximas no cartão para qualquer valor (acima das faixas: com juros do cartão) */
+  maxInstallments: number;
 }
 
 export type PaymentOption = "pix" | "cartao";
@@ -31,6 +33,7 @@ export const DEFAULT_STORE_SETTINGS: StoreSettings = {
     { minAmount: 147, installments: 3 },
   ],
   installmentsInterestFree: true,
+  maxInstallments: 12,
 };
 
 export const MAX_INSTALLMENTS = 12;
@@ -46,7 +49,10 @@ export function settingsFromRow(row: {
   pix_discount_percent: number | string;
   installment_rules: unknown;
   installments_interest_free: boolean;
+  /** migração 0010; ausente em bancos antigos */
+  max_installments?: number | string | null;
 }): StoreSettings {
+  const maxRaw = Number(row.max_installments);
   const rules = Array.isArray(row.installment_rules) ? row.installment_rules : [];
   return {
     freeShippingMin: Number(row.free_shipping_min),
@@ -59,6 +65,10 @@ export function settingsFromRow(row: {
       }))
     ),
     installmentsInterestFree: row.installments_interest_free,
+    maxInstallments:
+      Number.isInteger(maxRaw) && maxRaw >= 1 && maxRaw <= MAX_INSTALLMENTS
+        ? maxRaw
+        : DEFAULT_STORE_SETTINGS.maxInstallments,
   };
 }
 
@@ -108,7 +118,7 @@ export function pixDiscountFor(
   return round2(full - discounted);
 }
 
-/** Máximo de parcelas liberado para um valor (1 = só à vista). */
+/** Parcelas da faixa (sem juros, se anunciado) para um valor. 1 = nenhuma faixa atingida. */
 export function maxInstallmentsFor(amount: number, s: StoreSettings): number {
   let max = 1;
   for (const rule of s.installmentRules) {
@@ -129,16 +139,26 @@ export function orderTotals(
   const total = round2(subtotal - discount + shipping);
   // faixas de parcelas olham o valor dos produtos (igual à página do produto e ao frete grátis)
   const installments = option === "cartao" ? maxInstallmentsFor(subtotal, s) : 1;
-  return { subtotal, shipping, discount, total, installments };
+  // limite enviado ao Mercado Pago: qualquer valor parcela até o máximo (com juros fora da faixa)
+  const cardMaxInstallments = option === "cartao" ? cardInstallmentsCap(subtotal, s) : 1;
+  return { subtotal, shipping, discount, total, installments, cardMaxInstallments };
 }
 
-/** "3x de R$ 49,00 sem juros" (ou null se o valor só sai à vista). */
+/** Máximo de parcelas aceito no cartão para um valor (faixa sem juros ou o teto com juros). */
+export function cardInstallmentsCap(amount: number, s: StoreSettings): number {
+  return Math.max(maxInstallmentsFor(amount, s), s.maxInstallments);
+}
+
+/**
+ * "3x de R$ 49,00 sem juros" dentro de uma faixa; fora dela, "em até 12x no
+ * cartão" (com juros). null se o cartão só aceita à vista.
+ */
 export function installmentLabel(
   amount: number,
   s: StoreSettings,
   formatBRL: (v: number) => string
 ): string | null {
   const n = maxInstallmentsFor(amount, s);
-  if (n <= 1) return null;
+  if (n <= 1) return s.maxInstallments > 1 ? `em até ${s.maxInstallments}x no cartão` : null;
   return `${n}x de ${formatBRL(round2(amount / n))}${s.installmentsInterestFree ? " sem juros" : ""}`;
 }

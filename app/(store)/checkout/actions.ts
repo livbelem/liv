@@ -117,7 +117,7 @@ export async function createCheckoutPreference(
 
   const option = parsed.data.paymentOption;
   const lines = orderItems.map((i) => ({ unitPrice: i.unit_price, quantity: i.quantity }));
-  const { subtotal, shipping: shippingCost, discount, total, installments } = orderTotals(
+  const { subtotal, shipping: shippingCost, discount, total, cardMaxInstallments } = orderTotals(
     lines,
     option,
     settings
@@ -156,7 +156,7 @@ export async function createCheckoutPreference(
 
   // Pix: preços com desconto e só Pix liberado no Mercado Pago.
   // Cartão: preço cheio, Pix fora (para ninguém pagar Pix sem o desconto) e
-  // parcelas limitadas pela faixa de valor do pedido.
+  // parcelas até o máximo configurado (sem juros nas faixas, conforme a conta do MP).
   const isPix = option === "pix";
   const paymentMethods = isPix
     ? {
@@ -167,7 +167,7 @@ export async function createCheckoutPreference(
         ...(settings.pixDiscountPercent > 0 && {
           excluded_payment_types: [{ id: "bank_transfer" }],
         }),
-        installments,
+        installments: cardMaxInstallments,
       };
 
   try {

@@ -64,6 +64,9 @@ export async function SiteFooter() {
                 Até {maxInstallments}x{settings.installmentsInterestFree ? " sem juros" : ""} no cartão
               </li>
             )}
+            {settings.maxInstallments > maxInstallments && (
+              <li>Ou em até {settings.maxInstallments}x com juros do cartão</li>
+            )}
             <li>Troca fácil em até 7 dias</li>
           </ul>
         </div>
