@@ -50,38 +50,80 @@ export async function getOrdersWithItems(): Promise<{ orders: BoardOrder[]; fetc
   return { orders: data ?? [], fetchedAt };
 }
 
-export interface ManualOrderVariant {
+export interface PosVariant {
   id: string;
-  label: string;
+  size: string;
+  color: string;
+  colorHex: string | null;
   price: number;
   stock: number;
 }
 
-interface VariantPriceRow {
+export interface PosProduct {
   id: string;
-  size: string;
-  color_name: string;
-  stock_quantity: number;
-  price_override: number | null;
-  product: { name: string; base_price: number; status: string } | null;
+  name: string;
+  /** primeira foto do produto */
+  image: string | null;
+  /** foto de cada cor, quando cadastrada */
+  colorImages: Record<string, string>;
+  minPrice: number;
+  stock: number;
+  variants: PosVariant[];
 }
 
-/** Produtos para o pedido manual: nome, variação, preço e estoque. */
-export async function getVariantsForManualOrder(): Promise<ManualOrderVariant[]> {
+interface PosProductRow {
+  id: string;
+  name: string;
+  base_price: number;
+  status: string;
+  images: { url: string; position: number; color_name: string | null }[];
+  variants: {
+    id: string;
+    size: string;
+    color_name: string;
+    color_hex: string | null;
+    price_override: number | null;
+    stock_quantity: number;
+  }[];
+}
+
+/** Catálogo para o PDV (pedido manual): produtos com fotos, cores, tamanhos, preço e estoque. */
+export async function getProductsForPos(): Promise<PosProduct[]> {
   if (!isSupabaseConfigured()) return [];
   const supabase = await createClient();
   const { data, error } = await supabase
-    .from("product_variants")
-    .select("id, size, color_name, stock_quantity, price_override, product:products(name, base_price, status)")
-    .returns<VariantPriceRow[]>();
+    .from("products")
+    .select(
+      "id, name, base_price, status, images:product_images(url, position, color_name), variants:product_variants(id, size, color_name, color_hex, price_override, stock_quantity)"
+    )
+    .neq("status", "archived")
+    .order("name")
+    .returns<PosProductRow[]>();
   if (error) throw error;
   return (data ?? [])
-    .filter((v) => v.product && v.product.status !== "archived")
-    .map((v) => ({
-      id: v.id,
-      label: `${v.product!.name} — ${v.size}/${v.color_name}`,
-      price: Number(v.price_override ?? v.product!.base_price),
-      stock: v.stock_quantity,
-    }))
-    .sort((a, b) => a.label.localeCompare(b.label, "pt-BR"));
+    .filter((p) => p.variants.length > 0)
+    .map((p) => {
+      const images = [...p.images].sort((a, b) => a.position - b.position);
+      const colorImages: Record<string, string> = {};
+      for (const img of images) {
+        if (img.color_name && !colorImages[img.color_name]) colorImages[img.color_name] = img.url;
+      }
+      const variants = p.variants.map((v) => ({
+        id: v.id,
+        size: v.size,
+        color: v.color_name,
+        colorHex: v.color_hex,
+        price: Number(v.price_override ?? p.base_price),
+        stock: v.stock_quantity,
+      }));
+      return {
+        id: p.id,
+        name: p.name,
+        image: images[0]?.url ?? null,
+        colorImages,
+        minPrice: Math.min(...variants.map((v) => v.price)),
+        stock: variants.reduce((s, v) => s + v.stock, 0),
+        variants,
+      };
+    });
 }

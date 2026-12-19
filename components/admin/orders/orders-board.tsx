@@ -18,7 +18,7 @@ import {
   type BoardColumn,
   type BoardColumnId,
 } from "@/lib/order-board";
-import type { BoardOrder, ManualOrderVariant } from "@/lib/data/orders";
+import type { BoardOrder, PosProduct } from "@/lib/data/orders";
 import { OrderDetailDialog } from "./order-detail-dialog";
 import { ManualOrderDialog } from "./manual-order-dialog";
 
@@ -34,11 +34,11 @@ const COLUMN_ACCENT: Record<BoardColumnId, string> = {
 
 export function OrdersBoard({
   orders,
-  variants,
+  products,
   now,
 }: {
   orders: BoardOrder[];
-  variants: ManualOrderVariant[];
+  products: PosProduct[];
   now: number;
 }) {
   const router = useRouter();
@@ -196,7 +196,7 @@ export function OrdersBoard({
       <ManualOrderDialog
         open={manualOpen}
         onOpenChange={setManualOpen}
-        variants={variants}
+        products={products}
         onCreated={(id) => {
           router.refresh();
           setOpenId(id);

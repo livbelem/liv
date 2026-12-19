@@ -1,13 +1,13 @@
-import { getOrdersWithItems, getVariantsForManualOrder } from "@/lib/data/orders";
+import { getOrdersWithItems, getProductsForPos } from "@/lib/data/orders";
 import { OrdersBoard } from "@/components/admin/orders/orders-board";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminOrdersPage() {
-  const [{ orders, fetchedAt }, variants] = await Promise.all([
+  const [{ orders, fetchedAt }, products] = await Promise.all([
     getOrdersWithItems(),
-    getVariantsForManualOrder(),
+    getProductsForPos(),
   ]);
 
-  return <OrdersBoard orders={orders} variants={variants} now={fetchedAt} />;
+  return <OrdersBoard orders={orders} products={products} now={fetchedAt} />;
 }
