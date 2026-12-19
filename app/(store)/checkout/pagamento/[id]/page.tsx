@@ -1,7 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getStoreSettings } from "@/lib/data/store-settings";
-import { cardInstallmentsCap } from "@/lib/store-settings";
+import { cardInstallmentsCap, maxInstallmentsFor } from "@/lib/store-settings";
 import { PaymentStep } from "@/components/store/checkout/payment-step";
 
 export const dynamic = "force-dynamic";
@@ -57,6 +57,9 @@ export default async function CheckoutPaymentPage({
         })),
       }}
       maxInstallments={cardInstallmentsCap(Number(order.subtotal), settings)}
+      interestFreeInstallments={
+        settings.installmentsInterestFree ? maxInstallmentsFor(Number(order.subtotal), settings) : 1
+      }
       pixDiscountPercent={settings.pixDiscountPercent}
       publicKey={process.env.NEXT_PUBLIC_MERCADOPAGO_PUBLIC_KEY ?? ""}
     />

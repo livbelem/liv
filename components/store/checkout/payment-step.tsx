@@ -36,6 +36,8 @@ interface OrderView {
 interface Props {
   order: OrderView;
   maxInstallments: number;
+  /** parcelas sem juros da faixa do Painel → Pagamentos (1 = nenhuma) */
+  interestFreeInstallments: number;
   pixDiscountPercent: number;
   publicKey: string;
 }
@@ -51,7 +53,13 @@ const LIV = {
   border: "#e6dccc",
 };
 
-export function PaymentStep({ order, maxInstallments, pixDiscountPercent, publicKey }: Props) {
+export function PaymentStep({
+  order,
+  maxInstallments,
+  interestFreeInstallments,
+  pixDiscountPercent,
+  publicKey,
+}: Props) {
   const router = useRouter();
   const clearCart = useCart((s) => s.clear);
   const [method, setMethod] = useState<"cartao" | "boleto">("cartao");
@@ -99,6 +107,7 @@ export function PaymentStep({ order, maxInstallments, pixDiscountPercent, public
               order={order}
               publicKey={publicKey}
               maxInstallments={maxInstallments}
+              interestFreeInstallments={interestFreeInstallments}
               onApproved={goToSuccess}
               onPending={goToPending}
             />
@@ -495,16 +504,51 @@ function loadMercadoPagoSdk(): Promise<void> {
   });
 }
 
+function InstallmentsInfo({
+  total,
+  maxInstallments,
+  interestFree,
+}: {
+  total: number;
+  maxInstallments: number;
+  interestFree: number;
+}) {
+  if (maxInstallments <= 1) {
+    return <p className="text-sm text-muted-foreground">Pagamento à vista no cartão.</p>;
+  }
+  const free = Math.min(interestFree, maxInstallments);
+  return (
+    <div className="rounded-lg bg-[color:var(--liv-cream)]/60 px-4 py-3 text-sm">
+      <p className="font-medium text-[color:var(--liv-brown)]">
+        {free > 1
+          ? `Em até ${free}x de ${formatBRL(Math.round((total / free) * 100) / 100)} sem juros`
+          : `${formatBRL(total)} à vista`}
+        {maxInstallments > free && (
+          <span className="font-normal text-muted-foreground">
+            {" "}
+            · ou até {maxInstallments}x com juros do cartão
+          </span>
+        )}
+      </p>
+      <p className="mt-0.5 text-xs text-muted-foreground">
+        Digite o número do cartão para escolher as parcelas.
+      </p>
+    </div>
+  );
+}
+
 function CardPanel({
   order,
   publicKey,
   maxInstallments,
+  interestFreeInstallments,
   onApproved,
   onPending,
 }: {
   order: OrderView;
   publicKey: string;
   maxInstallments: number;
+  interestFreeInstallments: number;
   onApproved: () => void;
   onPending: () => void;
 }) {
@@ -612,6 +656,11 @@ function CardPanel({
 
   return (
     <div className="space-y-3">
+      <InstallmentsInfo
+        total={order.total}
+        maxInstallments={maxInstallments}
+        interestFree={interestFreeInstallments}
+      />
       {payError && (
         <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">
           {payError}
