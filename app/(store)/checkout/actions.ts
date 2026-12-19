@@ -1,7 +1,7 @@
 "use server";
 
 import { createAdminClient } from "@/lib/supabase/admin";
-import { getPreferenceClient } from "@/lib/mercadopago";
+import { getPreferenceClient, isPixEnabled } from "@/lib/mercadopago";
 import { checkoutSchema, type CheckoutInput } from "@/lib/validations/checkout";
 import { getStoreSettings } from "@/lib/data/store-settings";
 import { orderTotals, pixUnitPrice } from "@/lib/store-settings";
@@ -26,16 +26,19 @@ export interface CheckoutResult {
   error?: string;
 }
 
-export async function createCheckoutPreference(
-  customer: CheckoutInput,
-  cartItems: CheckoutItemInput[]
-): Promise<CheckoutResult> {
+type PreparedOrder = Awaited<ReturnType<typeof insertOrder>>;
+
+/**
+ * Valida a sacola no banco (preço, estoque, produto ativo), calcula os totais
+ * com as condições de Painel → Pagamentos e grava o pedido "aguardando pagamento".
+ */
+async function insertOrder(customer: CheckoutInput, cartItems: CheckoutItemInput[]) {
   const parsed = checkoutSchema.safeParse(customer);
   if (!parsed.success) {
-    return { ok: false, error: "Dados de entrega inválidos." };
+    return { ok: false as const, error: "Dados de entrega inválidos." };
   }
   if (!Array.isArray(cartItems) || cartItems.length === 0) {
-    return { ok: false, error: "Sua sacola está vazia." };
+    return { ok: false as const, error: "Sua sacola está vazia." };
   }
 
   // a sacola vem do navegador: nunca confiar na quantidade enviada
@@ -43,7 +46,7 @@ export async function createCheckoutPreference(
   for (const item of cartItems) {
     const qty = Number(item?.quantity);
     if (typeof item?.variantId !== "string" || !Number.isInteger(qty) || qty < 1 || qty > 99) {
-      return { ok: false, error: "Quantidade inválida na sacola. Atualize a página e tente de novo." };
+      return { ok: false as const, error: "Quantidade inválida na sacola. Atualize a página e tente de novo." };
     }
     // mesma variação repetida soma, para checar o estoque do total
     quantities.set(item.variantId, (quantities.get(item.variantId) ?? 0) + qty);
@@ -53,7 +56,7 @@ export async function createCheckoutPreference(
   if (!process.env.MERCADOPAGO_ACCESS_TOKEN) {
     console.error("Checkout indisponível: MERCADOPAGO_ACCESS_TOKEN não configurado.");
     return {
-      ok: false,
+      ok: false as const,
       error: "Pagamento temporariamente indisponível. Tente novamente mais tarde.",
     };
   }
@@ -70,7 +73,7 @@ export async function createCheckoutPreference(
     .returns<VariantWithProductRow[]>();
 
   if (variantsError || !variants) {
-    return { ok: false, error: "Não foi possível validar os itens da sacola." };
+    return { ok: false as const, error: "Não foi possível validar os itens da sacola." };
   }
 
   const orderItems: {
@@ -85,11 +88,11 @@ export async function createCheckoutPreference(
   for (const cartItem of cartItems) {
     const variant = variants.find((v) => v.id === cartItem.variantId);
     if (!variant || !variant.product || variant.product.status !== "active") {
-      return { ok: false, error: "Um dos produtos não está mais disponível." };
+      return { ok: false as const, error: "Um dos produtos não está mais disponível." };
     }
     if (variant.stock_quantity < cartItem.quantity) {
       return {
-        ok: false,
+        ok: false as const,
         error: `Estoque insuficiente para ${variant.product.name} (${variant.size}/${variant.color_name}).`,
       };
     }
@@ -110,12 +113,19 @@ export async function createCheckoutPreference(
   if (!ready) {
     console.error("Checkout indisponível: migração 0009_payment_settings pendente.");
     return {
-      ok: false,
+      ok: false as const,
       error: "Pagamento temporariamente indisponível. Tente novamente mais tarde.",
     };
   }
 
   const option = parsed.data.paymentOption;
+  if (option === "pix" && !(await isPixEnabled())) {
+    console.error("Pix indisponível: a conta do Mercado Pago não tem chave Pix cadastrada.");
+    return {
+      ok: false as const,
+      error: "O Pix está indisponível no momento. Escolha cartão de crédito ou boleto.",
+    };
+  }
   const lines = orderItems.map((i) => ({ unitPrice: i.unit_price, quantity: i.quantity }));
   const { subtotal, shipping: shippingCost, discount, total, cardMaxInstallments } = orderTotals(
     lines,
@@ -129,7 +139,7 @@ export async function createCheckoutPreference(
       customer_name: parsed.data.customerName,
       email: parsed.data.email,
       phone: parsed.data.phone,
-      shipping_address: parsed.data.address,
+      shipping_address: { ...parsed.data.address, document: parsed.data.cpf },
       subtotal,
       shipping_cost: shippingCost,
       discount,
@@ -140,7 +150,7 @@ export async function createCheckoutPreference(
     .single();
 
   if (orderError || !order) {
-    return { ok: false, error: "Não foi possível criar o pedido." };
+    return { ok: false as const, error: "Não foi possível criar o pedido." };
   }
 
   const { error: itemsError } = await supabase
@@ -149,8 +159,40 @@ export async function createCheckoutPreference(
 
   if (itemsError) {
     await supabase.from("orders").delete().eq("id", order.id);
-    return { ok: false, error: "Não foi possível registrar os itens do pedido." };
+    return { ok: false as const, error: "Não foi possível registrar os itens do pedido." };
   }
+
+  return { ok: true as const, order, orderItems, settings, option, shippingCost, cardMaxInstallments, parsed: parsed.data, supabase };
+}
+
+export interface CreateOrderResult {
+  ok: boolean;
+  orderId?: string;
+  error?: string;
+}
+
+/**
+ * Checkout próprio (transparente): cria o pedido e devolve o id; o pagamento
+ * acontece em /checkout/pagamento/[id], dentro do site.
+ */
+export async function createOrder(
+  customer: CheckoutInput,
+  cartItems: CheckoutItemInput[]
+): Promise<CreateOrderResult> {
+  const result = await insertOrder(customer, cartItems);
+  if (!result.ok) return result;
+  return { ok: true, orderId: result.order.id };
+}
+
+/** Checkout Pro (página do Mercado Pago). Mantido como alternativa; o site usa createOrder. */
+export async function createCheckoutPreference(
+  customer: CheckoutInput,
+  cartItems: CheckoutItemInput[]
+): Promise<CheckoutResult> {
+  const prepared: PreparedOrder = await insertOrder(customer, cartItems);
+  if (!prepared.ok) return prepared;
+  const { order, orderItems, settings, option, shippingCost, cardMaxInstallments, parsed, supabase } =
+    prepared;
 
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
 
@@ -185,7 +227,7 @@ export async function createCheckoutPreference(
         ...(shippingCost > 0 && {
           shipments: { cost: shippingCost, mode: "not_specified" },
         }),
-        payer: { name: parsed.data.customerName, email: parsed.data.email },
+        payer: { name: parsed.customerName, email: parsed.email },
         external_reference: order.id,
         notification_url: `${siteUrl}/api/webhooks/mercadopago`,
         back_urls: {

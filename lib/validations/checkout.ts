@@ -1,5 +1,18 @@
 import { z } from "zod";
 
+/** Confere os dígitos verificadores do CPF (aceita com ou sem pontuação). */
+export function isValidCpf(value: string): boolean {
+  const cpf = value.replace(/\D/g, "");
+  if (cpf.length !== 11 || /^(\d)\1{10}$/.test(cpf)) return false;
+  const digit = (len: number) => {
+    let sum = 0;
+    for (let i = 0; i < len; i++) sum += Number(cpf[i]) * (len + 1 - i);
+    const rest = (sum * 10) % 11;
+    return rest === 10 ? 0 : rest;
+  };
+  return digit(9) === Number(cpf[9]) && digit(10) === Number(cpf[10]);
+}
+
 export const shippingAddressSchema = z.object({
   cep: z
     .string()
@@ -21,8 +34,12 @@ export const checkoutSchema = z.object({
     .string()
     .min(10, "Telefone inválido")
     .regex(/^\d{10,11}$/, "Informe DDD + telefone, só números"),
+  cpf: z
+    .string()
+    .refine(isValidCpf, "CPF inválido")
+    .transform((v) => v.replace(/\D/g, "")),
   address: shippingAddressSchema,
-  /** pix: com desconto, só Pix no Mercado Pago · cartao: cartão ou boleto, parcelado conforme o valor */
+  /** pix: com desconto, só Pix · cartao: cartão ou boleto, parcelado conforme o valor */
   paymentOption: z.enum(["pix", "cartao"], { error: "Escolha a forma de pagamento" }),
 });
 

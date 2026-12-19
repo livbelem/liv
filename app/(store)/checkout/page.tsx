@@ -22,7 +22,7 @@ import { useStoreSettings } from "@/components/store/store-settings-provider";
 import { formatPercent } from "@/components/store/payment-hints";
 import { cn } from "@/lib/utils";
 import { checkoutSchema, type CheckoutInput } from "@/lib/validations/checkout";
-import { createCheckoutPreference } from "./actions";
+import { createOrder } from "./actions";
 
 const UFS = [
   "AC", "AL", "AP", "AM", "BA", "CE", "DF", "ES", "GO", "MA", "MT", "MS",
@@ -44,6 +44,7 @@ export default function CheckoutPage() {
       customerName: "",
       email: "",
       phone: "",
+      cpf: "",
       address: {
         cep: "",
         street: "",
@@ -100,16 +101,18 @@ export default function CheckoutPage() {
   async function onSubmit(values: CheckoutInput) {
     setSubmitting(true);
     try {
-      const result = await createCheckoutPreference(
+      const result = await createOrder(
         values,
         items.map((i) => ({ variantId: i.variantId, quantity: i.quantity }))
       );
-      if (!result.ok || !result.url) {
+      if (!result.ok || !result.orderId) {
         toast.error(result.error ?? "Não foi possível iniciar o pagamento.");
         setSubmitting(false);
         return;
       }
-      window.location.assign(result.url);
+      // pagamento dentro do site (checkout próprio). A sacola só é limpa
+      // quando o pagamento for confirmado.
+      router.push(`/checkout/pagamento/${result.orderId}`);
     } catch {
       toast.error("Erro inesperado. Tente novamente.");
       setSubmitting(false);
@@ -172,6 +175,19 @@ export default function CheckoutPage() {
                   )}
                 />
               </div>
+              <FormField
+                control={form.control}
+                name="cpf"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>CPF</FormLabel>
+                    <FormControl>
+                      <Input inputMode="numeric" placeholder="000.000.000-00" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
             </section>
 
             <section className="space-y-4">
@@ -328,7 +344,7 @@ export default function CheckoutPage() {
             </section>
 
             <Button type="submit" size="lg" className="w-full" disabled={submitting}>
-              {submitting ? "Redirecionando para pagamento..." : "Ir para pagamento"}
+              {submitting ? "Preparando pagamento..." : "Continuar para pagamento"}
             </Button>
           </form>
         </Form>
@@ -384,8 +400,8 @@ export default function CheckoutPage() {
           )}
           <p className="text-xs text-muted-foreground">
             {option === "pix"
-              ? "Você será redirecionado ao Mercado Pago para pagar com Pix."
-              : "Você será redirecionado ao Mercado Pago para pagar com cartão ou boleto."}
+              ? "Na próxima etapa você recebe o QR Code Pix aqui mesmo, sem sair da loja."
+              : "Na próxima etapa você paga com cartão ou boleto aqui mesmo, sem sair da loja."}
           </p>
         </div>
       </div>

@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import crypto from "node:crypto";
 import { getPaymentClient } from "@/lib/mercadopago";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { revalidateStore } from "@/lib/revalidate-store";
+import { applyPaymentToOrder } from "@/lib/payments/apply-payment";
 
 /**
  * Valida a assinatura HMAC enviada pelo Mercado Pago (cabeçalho x-signature),
@@ -72,57 +72,11 @@ export async function POST(request: NextRequest) {
 
   try {
     const payment = await getPaymentClient().get({ id: paymentId });
-    const orderId = payment.external_reference;
-
-    if (!orderId) {
+    if (!payment.external_reference) {
       return NextResponse.json({ error: "missing external_reference" }, { status: 400 });
     }
 
-    const supabase = createAdminClient();
-
-    if (payment.status === "approved") {
-      const net = payment.transaction_details?.net_received_amount ?? null;
-      const feeFromDetails = (payment.fee_details ?? [])
-        .filter((f) => f.fee_payer !== "payer")
-        .reduce((sum, f) => sum + (f.amount ?? 0), 0);
-      const feeFromNet =
-        net !== null && payment.transaction_amount
-          ? payment.transaction_amount - net
-          : 0;
-      const fee = feeFromDetails > 0 ? feeFromDetails : Math.max(feeFromNet, 0);
-
-      const { error } = await supabase.rpc("fn_confirm_order_payment", {
-        p_order_id: orderId,
-        p_mp_payment_id: String(payment.id),
-        p_payment_method: payment.payment_type_id ?? null,
-        p_fee: fee > 0 ? Math.round(fee * 100) / 100 : null,
-        p_net: net,
-        p_release_date: payment.money_release_date
-          ? payment.money_release_date.slice(0, 10)
-          : null,
-      });
-      if (error) throw error;
-    } else if (payment.status === "rejected" || payment.status === "cancelled") {
-      const { error } = await supabase.rpc("fn_set_order_payment_status", {
-        p_order_id: orderId,
-        p_payment_status: payment.status,
-        p_order_status: "cancelado",
-      });
-      if (error) throw error;
-    } else if (payment.status === "refunded" || payment.status === "charged_back") {
-      const { error } = await supabase.rpc("fn_set_order_payment_status", {
-        p_order_id: orderId,
-        p_payment_status: "refunded",
-        p_order_status: "cancelado",
-      });
-      if (error) throw error;
-    }
-    // pending / in_process: nada a fazer, o pedido já nasce como "pending"
-
-    if (payment.status === "approved") {
-      // venda baixou o estoque: renova a vitrine em cache
-      revalidateStore();
-    }
+    await applyPaymentToOrder(createAdminClient(), payment);
 
     return NextResponse.json({ received: true });
   } catch (err) {

@@ -44,6 +44,8 @@ export interface ShippingAddress {
   neighborhood: string;
   city: string;
   state: string;
+  /** CPF do comprador (checkout transparente: exigido pelo MP no Pix e boleto) */
+  document?: string;
 }
 
 export interface Database {

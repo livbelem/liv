@@ -100,6 +100,7 @@ export default async function AdminOrderDetailPage({
                 {address.city}/{address.state}
               </p>
               <p>CEP {address.cep}</p>
+              {address.document && <p>CPF {address.document.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, "$1.$2.$3-$4")}</p>}
             </div>
           </div>
 
