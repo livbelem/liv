@@ -61,7 +61,7 @@ function OrderDetail({ order }: { order: BoardOrder }) {
 
       <div className="flex flex-wrap items-center gap-3 rounded-lg border border-border p-3">
         <span className="text-sm text-muted-foreground">Status do pedido</span>
-        <OrderStatusSelect key={`${order.id}-${order.status}`} orderId={order.id} status={order.status} />
+        <OrderStatusSelect key={`${order.id}-${order.status}`} orderId={order.id} status={order.status} paymentStatus={order.payment_status} />
         <Button asChild variant="outline" size="sm" className="ml-auto">
           <Link href={`/admin/pedidos/${order.id}`}>
             Abrir página <ExternalLink className="size-3.5" />

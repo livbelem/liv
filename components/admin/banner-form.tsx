@@ -23,6 +23,41 @@ import {
 import type { BannerInput } from "@/lib/validations/banner";
 import type { Category } from "@/lib/database.types";
 
+type LinkMode = "none" | "category" | "offers" | "all" | "custom";
+
+/** Lê um link salvo e descobre para onde ele aponta (aceita relativo ou com o domínio da loja). */
+function parseLink(link: string | undefined, categories: Category[]): { mode: LinkMode; slug?: string } {
+  const value = (link ?? "").trim();
+  if (!value) return { mode: "none" };
+  let path = value;
+  try {
+    const url = new URL(value, "https://loja.local");
+    const sameSite =
+      value.startsWith("/") || /(^|\.)livmodacasual\.com$/i.test(url.hostname) || url.hostname.endsWith(".vercel.app");
+    if (!sameSite) return { mode: "custom" };
+    path = url.pathname + url.search;
+    if (url.pathname === "/produtos") {
+      const slug = url.searchParams.get("categoria");
+      if (slug && categories.some((c) => c.slug === slug) && Array.from(url.searchParams.keys()).length === 1) {
+        return { mode: "category", slug };
+      }
+      if (url.searchParams.get("ofertas") === "1" && Array.from(url.searchParams.keys()).length === 1) return { mode: "offers" };
+      if (Array.from(url.searchParams.keys()).length === 0) return { mode: "all" };
+    }
+  } catch {
+    // link fora do padrão: fica como personalizado
+  }
+  return { mode: path ? "custom" : "none" };
+}
+
+const LINK_MODES: { value: LinkMode; label: string }[] = [
+  { value: "category", label: "Uma categoria" },
+  { value: "offers", label: "Ofertas" },
+  { value: "all", label: "Todos os produtos" },
+  { value: "custom", label: "Link personalizado" },
+  { value: "none", label: "Sem link" },
+];
+
 export function BannerForm({
   categories,
   bannerId,
@@ -46,6 +81,9 @@ export function BannerForm({
   const [mobileImageUrl, setMobileImageUrl] = useState<string | null>(
     defaultValues?.mobileImageUrl || null
   );
+  const initialLink = parseLink(defaultValues?.linkUrl, categories);
+  const [linkMode, setLinkMode] = useState<LinkMode>(initialLink.mode);
+  const [linkCategorySlug, setLinkCategorySlug] = useState<string | undefined>(initialLink.slug);
   const [linkUrl, setLinkUrl] = useState(defaultValues?.linkUrl ?? "");
   const [categoryId, setCategoryId] = useState<string | undefined>(
     defaultValues?.categoryId ?? undefined
@@ -71,7 +109,26 @@ export function BannerForm({
       setFormError("Escolha a categoria.");
       return;
     }
-    const link = linkUrl.trim();
+    if (linkMode === "category" && !linkCategorySlug) {
+      setFormError("Escolha a categoria para onde o banner leva.");
+      return;
+    }
+    // categoria, ofertas e todos os produtos viram caminhos da própria loja:
+    // funcionam em qualquer domínio e acompanham a categoria pelo endereço dela
+    const link =
+      linkMode === "category"
+        ? `/produtos?categoria=${linkCategorySlug}`
+        : linkMode === "offers"
+          ? "/produtos?ofertas=1"
+          : linkMode === "all"
+            ? "/produtos"
+            : linkMode === "custom"
+              ? linkUrl.trim()
+              : "";
+    if (linkMode === "custom" && !link) {
+      setFormError("Informe o link personalizado ou escolha outra opção.");
+      return;
+    }
     if (link && !link.startsWith("/") && !/^https?:\/\//i.test(link)) {
       setFormError("O link deve começar com / (página da loja) ou https://");
       return;
@@ -186,14 +243,62 @@ export function BannerForm({
         )}
       </div>
 
-      <div className="space-y-1.5">
-        <Label htmlFor="linkUrl">Link ao clicar (opcional)</Label>
-        <Input
-          id="linkUrl"
-          value={linkUrl}
-          onChange={(e) => setLinkUrl(e.target.value)}
-          placeholder="/produtos?categoria=vestidos  ou  /produtos?ofertas=1"
-        />
+      <div className="space-y-2">
+        <Label>Ao clicar, levar o cliente para</Label>
+        <div className="flex flex-wrap gap-2">
+          {LINK_MODES.map((m) => (
+            <button
+              key={m.value}
+              type="button"
+              onClick={() => setLinkMode(m.value)}
+              className={
+                linkMode === m.value
+                  ? "rounded-md border border-[color:var(--liv-brown)] bg-[color:var(--liv-brown)] px-3 py-1.5 text-sm text-[color:var(--liv-cream)]"
+                  : "rounded-md border border-border bg-background px-3 py-1.5 text-sm hover:border-foreground/30"
+              }
+            >
+              {m.label}
+            </button>
+          ))}
+        </div>
+
+        {linkMode === "category" && (
+          <Select value={linkCategorySlug} onValueChange={setLinkCategorySlug}>
+            <SelectTrigger className="w-full">
+              <SelectValue placeholder="Escolha a categoria" />
+            </SelectTrigger>
+            <SelectContent>
+              {categories.map((c) => (
+                <SelectItem key={c.id} value={c.slug}>
+                  {c.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
+
+        {linkMode === "custom" && (
+          <Input
+            id="linkUrl"
+            value={linkUrl}
+            onChange={(e) => setLinkUrl(e.target.value)}
+            placeholder="/produtos?categoria=vestidos  ou  https://..."
+          />
+        )}
+
+        <p className="text-xs text-muted-foreground">
+          {linkMode === "category"
+            ? linkCategorySlug
+              ? `Abre a página da categoria no site (/produtos?categoria=${linkCategorySlug}).`
+              : "Abre a página da categoria escolhida no site."
+            : linkMode === "offers"
+              ? "Abre a página de ofertas."
+              : linkMode === "all"
+                ? "Abre a lista com todos os produtos."
+                : linkMode === "none"
+                  ? "O banner aparece sem ser clicável."
+                  : "Use / para páginas da loja ou https:// para outro site."}
+        </p>
       </div>
 
       <label className="flex items-center gap-2 text-sm">

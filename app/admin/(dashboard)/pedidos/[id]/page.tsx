@@ -26,7 +26,7 @@ export default async function AdminOrderDetailPage({
         </div>
         <div className="flex items-center gap-3">
           <PaymentStatusBadge status={order.payment_status} />
-          <OrderStatusSelect orderId={order.id} status={order.status} />
+          <OrderStatusSelect orderId={order.id} status={order.status} paymentStatus={order.payment_status} />
         </div>
       </div>
 

@@ -24,6 +24,8 @@ const ALLOWED_STATUSES: OrderStatus[] = [
   "cancelado",
 ];
 
+const PAID_STATUSES: OrderStatus[] = ["pago", "em_preparacao", "enviado", "entregue"];
+
 export async function updateOrderStatus(
   orderId: string,
   status: OrderStatus
@@ -33,6 +35,27 @@ export async function updateOrderStatus(
   }
 
   const supabase = await createClient();
+
+  // status coerente com o pagamento: "pago/preparação/enviado/entregue" só com
+  // pagamento aprovado (que baixa o estoque e lança a venda); pedido pago não
+  // volta para "aguardando pagamento"
+  const { data: current } = await supabase
+    .from("orders")
+    .select("payment_status")
+    .eq("id", orderId)
+    .single();
+  if (!current) return { ok: false, error: "Pedido não encontrado." };
+  const isPaid = current.payment_status === "approved";
+  if (PAID_STATUSES.includes(status) && !isPaid) {
+    return {
+      ok: false,
+      error: "Pedido ainda não pago. Use \"Registrar pagamento\" para confirmar o pagamento antes.",
+    };
+  }
+  if (status === "aguardando_pagamento" && isPaid) {
+    return { ok: false, error: "Pedido já pago não volta para aguardando pagamento." };
+  }
+
   const { error } = await supabase
     .from("orders")
     .update({ status })

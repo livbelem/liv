@@ -79,6 +79,15 @@ export function OrdersBoard({
       toast.error(check.reason);
       return;
     }
+    if (
+      column.status === "cancelado" &&
+      order.payment_status === "approved" &&
+      !confirm(
+        `O pedido #${order.order_number} já foi pago. Cancelar aqui não estorna o pagamento no Mercado Pago nem devolve o estoque automaticamente. Continuar?`
+      )
+    ) {
+      return;
+    }
     setMovingId(orderId);
     const result = await updateOrderStatus(orderId, column.status);
     setMovingId(null);

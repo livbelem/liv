@@ -165,6 +165,12 @@ async function insertOrder(customer: CheckoutInput, cartItems: CheckoutItemInput
   return { ok: true as const, order, orderItems, settings, option, shippingCost, cardMaxInstallments, parsed: parsed.data, supabase };
 }
 
+/** Se o Pix está liberado na conta do Mercado Pago (o checkout desativa a opção se não). */
+export async function getPixAvailability(): Promise<boolean> {
+  if (!process.env.MERCADOPAGO_ACCESS_TOKEN) return false;
+  return isPixEnabled();
+}
+
 export interface CreateOrderResult {
   ok: boolean;
   orderId?: string;

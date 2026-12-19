@@ -323,9 +323,11 @@ function PixPanel({ orderId, onApproved }: { orderId: string; onApproved: () => 
     });
   }, [generate]);
 
+  const isExpired = expired || left === 0;
+
   // confere o pagamento a cada 4s enquanto o QR está na tela
   useEffect(() => {
-    if (!pix || expired) return;
+    if (!pix || isExpired) return;
     let stop = false;
     const t = setInterval(async () => {
       try {
@@ -346,9 +348,19 @@ function PixPanel({ orderId, onApproved }: { orderId: string; onApproved: () => 
       stop = true;
       clearInterval(t);
     };
-  }, [pix, expired, orderId, onApproved]);
+  }, [pix, isExpired, orderId, onApproved]);
 
-  if (expired || left === 0) return <CancelledNotice />;
+  // pagou no último segundo: uma conferência final quando o QR expira
+  useEffect(() => {
+    if (!pix || !isExpired) return;
+    refreshOrderPayment(orderId)
+      .then(({ status }) => {
+        if (status === "approved") onApproved();
+      })
+      .catch(() => {});
+  }, [pix, isExpired, orderId, onApproved]);
+
+  if (isExpired) return <CancelledNotice />;
 
   if (loading) {
     return (

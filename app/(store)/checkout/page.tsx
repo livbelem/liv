@@ -22,7 +22,7 @@ import { useStoreSettings } from "@/components/store/store-settings-provider";
 import { formatPercent } from "@/components/store/payment-hints";
 import { cn } from "@/lib/utils";
 import { checkoutSchema, type CheckoutInput } from "@/lib/validations/checkout";
-import { createOrder } from "./actions";
+import { createOrder, getPixAvailability } from "./actions";
 
 const UFS = [
   "AC", "AL", "AP", "AM", "BA", "CE", "DF", "ES", "GO", "MA", "MT", "MS",
@@ -36,6 +36,8 @@ export default function CheckoutPage() {
   const hydrated = useCartHydrated();
   const settings = useStoreSettings();
   const [submitting, setSubmitting] = useState(false);
+  // null enquanto consulta; false = conta do Mercado Pago sem Pix liberado
+  const [pixAvailable, setPixAvailable] = useState<boolean | null>(null);
 
   const form = useForm<CheckoutInput>({
     resolver: zodResolver(checkoutSchema),
@@ -79,10 +81,15 @@ export default function CheckoutPage() {
       title: hasPixDiscount
         ? `Pix — ${formatPercent(settings.pixDiscountPercent)} de desconto`
         : "Pix",
-      detail: `${formatBRL(pixTotals.total)} à vista`,
+      detail:
+        pixAvailable === false
+          ? "Indisponível no momento"
+          : `${formatBRL(pixTotals.total)} à vista`,
+      disabled: pixAvailable === false,
     },
     {
       value: "cartao" as const,
+      disabled: false,
       title: "Cartão de crédito ou boleto",
       detail:
         cardTotals.installments > 1
@@ -92,6 +99,22 @@ export default function CheckoutPage() {
           : `${formatBRL(cardTotals.total)} à vista${extraInstallments}`,
     },
   ];
+
+  useEffect(() => {
+    let active = true;
+    getPixAvailability()
+      .then((available) => {
+        if (!active) return;
+        setPixAvailable(available);
+        if (!available && form.getValues("paymentOption") === "pix") {
+          form.setValue("paymentOption", "cartao");
+        }
+      })
+      .catch(() => active && setPixAvailable(true));
+    return () => {
+      active = false;
+    };
+  }, [form]);
 
   useEffect(() => {
     // só depois de ler a sacola do navegador; antes disso ela parece vazia
@@ -316,6 +339,7 @@ export default function CheckoutPage() {
                             key={choice.value}
                             className={cn(
                               "flex cursor-pointer items-start gap-3 rounded-lg border p-4 transition-colors",
+                              choice.disabled && "cursor-not-allowed opacity-50",
                               selected
                                 ? "border-[color:var(--liv-brown)] bg-muted/40"
                                 : "border-border hover:border-foreground/30"
@@ -326,6 +350,7 @@ export default function CheckoutPage() {
                               name={field.name}
                               value={choice.value}
                               checked={selected}
+                              disabled={choice.disabled}
                               onChange={() => field.onChange(choice.value)}
                               className="mt-1 size-4 accent-[color:var(--liv-brown)]"
                             />
