@@ -47,7 +47,7 @@ export const checkoutSchema = z.object({
     .refine(isValidCpf, "CPF inválido")
     .transform((v) => v.replace(/\D/g, "")),
   address: shippingAddressSchema,
-  /** pix: com desconto, só Pix · cartao: cartão ou boleto, parcelado conforme o valor */
+  /** pix: com desconto, só Pix · cartao: cartão de crédito, parcelado conforme o valor */
   paymentOption: z.enum(["pix", "cartao"], { error: "Escolha a forma de pagamento" }),
 });
 

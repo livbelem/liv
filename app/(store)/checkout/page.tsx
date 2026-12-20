@@ -91,7 +91,7 @@ export default function CheckoutPage() {
     {
       value: "cartao" as const,
       disabled: false,
-      title: "Cartão de crédito ou boleto",
+      title: "Cartão de crédito",
       detail:
         cardTotals.installments > 1
           ? `${formatBRL(cardTotals.total)} em até ${cardTotals.installments}x de ${formatBRL(
@@ -434,7 +434,7 @@ export default function CheckoutPage() {
           <p className="text-xs text-muted-foreground">
             {option === "pix"
               ? "Na próxima etapa você recebe o QR Code Pix aqui mesmo, sem sair da loja."
-              : "Na próxima etapa você paga com cartão ou boleto aqui mesmo, sem sair da loja."}
+              : "Na próxima etapa você paga com cartão aqui mesmo, sem sair da loja."}
           </p>
         </div>
       </div>

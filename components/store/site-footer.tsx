@@ -3,7 +3,7 @@ import { Lock } from "lucide-react";
 import { getCachedCategoriesInStock, getCachedStoreSettings } from "@/lib/data/catalog-cache";
 import { formatBRLShort } from "@/lib/format";
 
-const PAYMENT_METHODS = ["Pix", "Cartão de crédito", "Boleto"];
+const PAYMENT_METHODS = ["Pix", "Cartão de crédito"];
 
 export async function SiteFooter() {
   const [categories, settings] = await Promise.all([

@@ -31,14 +31,14 @@ function benefitsFor(settings: StoreSettings) {
           desc:
             maxInstallments > 1
               ? `Ou até ${maxInstallments}x${settings.installmentsInterestFree ? " sem juros" : ""} no cartão`
-              : "Ou cartão e boleto pelo Mercado Pago",
+              : "Ou no cartão de crédito",
         }
       : maxInstallments > 1
         ? {
             title: `Até ${maxInstallments}x${settings.installmentsInterestFree ? " sem juros" : ""}`,
-            desc: "Pix, cartão ou boleto",
+            desc: "No Pix ou no cartão",
           }
-        : { title: "Pix, cartão ou boleto", desc: "Pagamento via Mercado Pago" };
+        : { title: "Pix ou cartão", desc: "Pagamento via Mercado Pago" };
 
   return [
     {

@@ -123,7 +123,7 @@ async function insertOrder(customer: CheckoutInput, cartItems: CheckoutItemInput
     console.error("Pix indisponível: a conta do Mercado Pago não tem chave Pix cadastrada.");
     return {
       ok: false as const,
-      error: "O Pix está indisponível no momento. Escolha cartão de crédito ou boleto.",
+      error: "O Pix está indisponível no momento. Escolha cartão de crédito.",
     };
   }
   const lines = orderItems.map((i) => ({ unitPrice: i.unit_price, quantity: i.quantity }));

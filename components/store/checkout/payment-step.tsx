@@ -4,18 +4,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Check, Copy, CreditCard, FileText, Loader2, QrCode, ShieldCheck, TimerOff } from "lucide-react";
+import { Check, Copy, CreditCard, Loader2, QrCode, ShieldCheck, TimerOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { formatBRL } from "@/lib/format";
-import { cn } from "@/lib/utils";
 import { useCart } from "@/store/cart";
 import {
-  payOrderWithBoleto,
   payOrderWithCard,
   payOrderWithPix,
   refreshOrderPayment,
-  type BoletoData,
-  type CardFormData,
   type PixData,
 } from "@/app/(store)/checkout/payment-actions";
 
@@ -62,7 +58,6 @@ export function PaymentStep({
 }: Props) {
   const router = useRouter();
   const clearCart = useCart((s) => s.clear);
-  const [method, setMethod] = useState<"cartao" | "boleto">("cartao");
 
   const goToSuccess = useCallback(() => {
     clearCart();
@@ -88,32 +83,17 @@ export function PaymentStep({
         <PixPanel orderId={order.id} onApproved={goToSuccess} />
       ) : (
         <div className="space-y-5">
-          <div role="tablist" aria-label="Forma de pagamento" className="grid grid-cols-2 gap-3">
-            <MethodTab
-              active={method === "cartao"}
-              onClick={() => setMethod("cartao")}
-              icon={<CreditCard className="size-4" />}
-              label="Cartão de crédito"
-            />
-            <MethodTab
-              active={method === "boleto"}
-              onClick={() => setMethod("boleto")}
-              icon={<FileText className="size-4" />}
-              label="Boleto"
-            />
-          </div>
-          {method === "cartao" ? (
-            <CardPanel
-              order={order}
-              publicKey={publicKey}
-              maxInstallments={maxInstallments}
-              interestFreeInstallments={interestFreeInstallments}
-              onApproved={goToSuccess}
-              onPending={goToPending}
-            />
-          ) : (
-            <BoletoPanel orderId={order.id} onGenerated={clearCart} />
-          )}
+          <h2 className="flex items-center gap-2 font-heading text-xl">
+            <CreditCard className="size-5 text-[color:var(--liv-brown)]" /> Cartão de crédito
+          </h2>
+          <CardPanel
+            order={order}
+            publicKey={publicKey}
+            maxInstallments={maxInstallments}
+            interestFreeInstallments={interestFreeInstallments}
+            onApproved={goToSuccess}
+            onPending={goToPending}
+          />
         </div>
       )}
     </Shell>
@@ -202,36 +182,6 @@ function Row({ label, value }: { label: string; value: string }) {
       <span className="text-muted-foreground">{label}</span>
       <span>{value}</span>
     </div>
-  );
-}
-
-function MethodTab({
-  active,
-  onClick,
-  icon,
-  label,
-}: {
-  active: boolean;
-  onClick: () => void;
-  icon: React.ReactNode;
-  label: string;
-}) {
-  return (
-    <button
-      type="button"
-      role="tab"
-      aria-selected={active}
-      onClick={onClick}
-      className={cn(
-        "flex items-center justify-center gap-2 rounded-lg border px-4 py-3 text-sm font-medium transition-colors",
-        active
-          ? "border-[color:var(--liv-brown)] bg-[color:var(--liv-brown)] text-[color:var(--liv-cream)]"
-          : "border-border hover:border-foreground/30"
-      )}
-    >
-      {icon}
-      {label}
-    </button>
   );
 }
 
@@ -427,68 +377,6 @@ function PixPanel({ orderId, onApproved }: { orderId: string; onApproved: () => 
   );
 }
 
-// ---------------------------------------------------------------- Boleto
-
-function BoletoPanel({ orderId, onGenerated }: { orderId: string; onGenerated: () => void }) {
-  const [boleto, setBoleto] = useState<BoletoData | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  async function generate() {
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await payOrderWithBoleto(orderId);
-      if (!res.ok) return setError(res.error);
-      if (res.status === "pending" && res.boleto) {
-        setBoleto(res.boleto);
-        onGenerated();
-      }
-    } catch {
-      setError("Erro inesperado. Tente novamente.");
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  if (!boleto) {
-    return (
-      <div className="space-y-4 py-2">
-        <p className="text-sm text-muted-foreground">
-          O boleto vence em até 3 dias úteis. A compensação leva até 2 dias úteis após o pagamento e o
-          pedido é separado assim que for confirmado.
-        </p>
-        {error && <p className="text-sm text-destructive">{error}</p>}
-        <Button size="lg" className="w-full" onClick={generate} disabled={loading}>
-          {loading ? <Loader2 className="size-4 animate-spin" /> : <FileText className="size-4" />}
-          {loading ? "Gerando boleto..." : "Gerar boleto"}
-        </Button>
-      </div>
-    );
-  }
-
-  return (
-    <div className="space-y-5">
-      <h2 className="flex items-center gap-2 font-heading text-xl">
-        <FileText className="size-5 text-[color:var(--liv-brown)]" /> Boleto gerado
-      </h2>
-      {boleto.digitableLine && <CopyField value={boleto.digitableLine} label="Linha digitável" />}
-      <div className="flex flex-col gap-3 sm:flex-row">
-        {boleto.url && (
-          <Button asChild size="lg" className="flex-1">
-            <a href={boleto.url} target="_blank" rel="noopener noreferrer">
-              Abrir boleto para imprimir
-            </a>
-          </Button>
-        )}
-        <Button asChild size="lg" variant="outline" className="flex-1">
-          <Link href={`/checkout/pendente?pedido=${orderId}`}>Concluir</Link>
-        </Button>
-      </div>
-    </div>
-  );
-}
-
 // ---------------------------------------------------------------- Cartão
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -516,38 +404,34 @@ function loadMercadoPagoSdk(): Promise<void> {
   });
 }
 
-function InstallmentsInfo({
-  total,
-  maxInstallments,
-  interestFree,
-}: {
-  total: number;
-  maxInstallments: number;
-  interestFree: number;
-}) {
-  if (maxInstallments <= 1) {
-    return <p className="text-sm text-muted-foreground">Pagamento à vista no cartão.</p>;
-  }
-  const free = Math.min(interestFree, maxInstallments);
-  return (
-    <div className="rounded-lg bg-[color:var(--liv-cream)]/60 px-4 py-3 text-sm">
-      <p className="font-medium text-[color:var(--liv-brown)]">
-        {free > 1
-          ? `Em até ${free}x de ${formatBRL(Math.round((total / free) * 100) / 100)} sem juros`
-          : `${formatBRL(total)} à vista`}
-        {maxInstallments > free && (
-          <span className="font-normal text-muted-foreground">
-            {" "}
-            · ou até {maxInstallments}x com juros do cartão
-          </span>
-        )}
-      </p>
-      <p className="mt-0.5 text-xs text-muted-foreground">
-        Digite o número do cartão para escolher as parcelas.
-      </p>
-    </div>
-  );
+interface PayerCost {
+  installments: number;
+  installmentAmount: number;
+  totalAmount: number;
+  rate: number;
 }
+
+interface CardMethod {
+  id: string;
+  issuerId?: string;
+}
+
+/** Opções de parcelas antes do cartão ser digitado (condições do Painel → Pagamentos). */
+function previewOptions(total: number, max: number, interestFree: number) {
+  const free = Math.min(Math.max(interestFree, 1), max);
+  return Array.from({ length: max }, (_, k) => {
+    const n = k + 1;
+    if (n === 1) return { n, label: `1x de ${formatBRL(total)} à vista` };
+    if (n <= free) return { n, label: `${n}x de ${formatBRL(Math.round((total / n) * 100) / 100)} sem juros` };
+    return { n, label: `${n}x com juros do cartão (valor exato após digitar o cartão)` };
+  });
+}
+
+const FIELD_STYLE = {
+  fontSize: "16px",
+  color: LIV.text,
+  placeholderColor: "#a8968a",
+};
 
 function CardPanel({
   order,
@@ -564,126 +448,260 @@ function CardPanel({
   onApproved: () => void;
   onPending: () => void;
 }) {
+  const id = `liv-card-${order.id.slice(0, 8)}`;
+  const mpRef = useRef<any>(null);
   const [ready, setReady] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [payError, setPayError] = useState<string | null>(null);
-  const containerId = `liv-card-${order.id}`;
+  const [submitting, setSubmitting] = useState(false);
+  const [method, setMethod] = useState<CardMethod | null>(null);
+  const [payerCosts, setPayerCosts] = useState<PayerCost[] | null>(null);
+  const [installments, setInstallments] = useState(1);
+  const [holder, setHolder] = useState("");
+  const [cpf, setCpf] = useState(order.cpf ?? "");
 
+  // campos seguros do Mercado Pago (número, validade e CVV) dentro do formulário da LIV
   useEffect(() => {
     if (!publicKey) return;
-    let controller: any = null;
     let cancelled = false;
+    const elements: any[] = [];
 
     loadMercadoPagoSdk()
-      .then(async () => {
+      .then(() => {
         if (cancelled) return;
         const mp = new window.MercadoPago(publicKey, { locale: "pt-BR" });
-        controller = await mp.bricks().create("cardPayment", containerId, {
-          initialization: {
-            amount: order.total,
-            payer: {
-              email: order.email,
-              ...(order.cpf && { identification: { type: "CPF", number: order.cpf } }),
-            },
-          },
-          customization: {
-            paymentMethods: { maxInstallments, minInstallments: 1 },
-            visual: {
-              hideFormTitle: true,
-              texts: { formSubmit: `Pagar ${formatBRL(order.total)}` },
-              style: {
-                theme: "default",
-                customVariables: {
-                  baseColor: LIV.brown,
-                  baseColorFirstVariant: LIV.wine,
-                  baseColorSecondVariant: LIV.tan,
-                  textPrimaryColor: LIV.text,
-                  textSecondaryColor: "#7a6559",
-                  buttonTextColor: LIV.cream,
-                  formBackgroundColor: LIV.background,
-                  inputBackgroundColor: "#ffffff",
-                  outlinePrimaryColor: LIV.border,
-                  outlineSecondaryColor: LIV.tan,
-                  errorColor: "#b42318",
-                  successColor: "#2f6b3a",
-                  borderRadiusSmall: "6px",
-                  borderRadiusMedium: "8px",
-                  borderRadiusLarge: "8px",
-                  formPadding: "0px",
-                },
-              },
-            },
-          },
-          callbacks: {
-            onReady: () => {
-              if (!cancelled) setReady(true);
-            },
-            onError: (err: unknown) => {
-              console.error("Erro no formulário de cartão", err);
-            },
-            onSubmit: (formData: CardFormData) =>
-              new Promise<void>((resolve, reject) => {
-                setPayError(null);
-                payOrderWithCard(order.id, formData)
-                  .then((res) => {
-                    if (!res.ok) {
-                      setPayError(res.error);
-                      return reject();
-                    }
-                    resolve();
-                    if (res.status === "approved") onApproved();
-                    else onPending();
-                  })
-                  .catch(() => {
-                    setPayError("Erro inesperado. Tente novamente.");
-                    reject();
-                  });
-              }),
-          },
+        mpRef.current = mp;
+        const number = mp.fields
+          .create("cardNumber", { placeholder: "0000 0000 0000 0000", style: FIELD_STYLE })
+          .mount(`${id}-number`);
+        const expiration = mp.fields
+          .create("expirationDate", { placeholder: "MM/AA", style: FIELD_STYLE })
+          .mount(`${id}-exp`);
+        const cvv = mp.fields
+          .create("securityCode", { placeholder: "123", style: FIELD_STYLE })
+          .mount(`${id}-cvv`);
+        elements.push(number, expiration, cvv);
+
+        number.on("ready", () => {
+          if (!cancelled) setReady(true);
         });
-        if (cancelled) controller?.unmount?.();
+
+        number.on("binChange", async ({ bin }: { bin?: string }) => {
+          if (cancelled) return;
+          if (!bin) {
+            setMethod(null);
+            setPayerCosts(null);
+            return;
+          }
+          try {
+            const { results } = await mp.getPaymentMethods({ bin });
+            const pm = results?.[0];
+            if (!pm) return;
+            let issuerId: string | undefined = pm.issuer?.id ? String(pm.issuer.id) : undefined;
+            if (pm.additional_info_needed?.includes("issuer_id")) {
+              const issuers = await mp.getIssuers({ paymentMethodId: pm.id, bin });
+              issuerId = issuers?.[0]?.id ? String(issuers[0].id) : issuerId;
+            }
+            const securityCode = pm.settings?.[0]?.security_code;
+            if (securityCode) cvv.update({ settings: securityCode });
+            const res = await mp.getInstallments({
+              amount: String(order.total),
+              bin,
+              paymentTypeId: "credit_card",
+            });
+            const costs: PayerCost[] = (res?.[0]?.payer_costs ?? [])
+              .map((c: any) => ({
+                installments: Number(c.installments),
+                installmentAmount: Number(c.installment_amount),
+                totalAmount: Number(c.total_amount),
+                rate: Number(c.installment_rate ?? 0),
+              }))
+              .filter((c: PayerCost) => c.installments >= 1 && c.installments <= maxInstallments);
+            if (cancelled) return;
+            setMethod({ id: pm.id, issuerId });
+            setPayerCosts(costs.length > 0 ? costs : null);
+            setInstallments((current) => {
+              const nums = costs.map((c) => c.installments);
+              if (nums.length === 0 || nums.includes(current)) return current;
+              return Math.max(...nums.filter((n) => n <= current), 1);
+            });
+          } catch (err) {
+            console.error("Falha ao consultar o cartão", err);
+          }
+        });
       })
       .catch(() => {
-        if (!cancelled) setError("Não foi possível carregar o pagamento com cartão. Recarregue a página.");
+        if (!cancelled) setLoadError("Não foi possível carregar o pagamento com cartão. Recarregue a página.");
       });
 
     return () => {
       cancelled = true;
-      try {
-        controller?.unmount?.();
-      } catch {
-        // já desmontado
+      for (const el of elements) {
+        try {
+          el.unmount();
+        } catch {
+          // já desmontado
+        }
       }
     };
-  }, [publicKey, containerId, order.id, order.total, order.email, order.cpf, maxInstallments, onApproved, onPending]);
+  }, [publicKey, id, order.total, maxInstallments]);
+
+  const options = payerCosts
+    ? payerCosts.map((c) => ({
+        n: c.installments,
+        label:
+          c.installments === 1
+            ? `1x de ${formatBRL(c.totalAmount)} à vista`
+            : `${c.installments}x de ${formatBRL(c.installmentAmount)}${
+                c.rate === 0 ? " sem juros" : ` (total ${formatBRL(c.totalAmount)})`
+              }`,
+      }))
+    : previewOptions(order.total, maxInstallments, interestFreeInstallments);
+  const selectedCost = payerCosts?.find((c) => c.installments === installments);
+  const payTotal = selectedCost?.totalAmount ?? order.total;
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setPayError(null);
+    const mp = mpRef.current;
+    const doc = cpf.replace(/\D/g, "");
+    if (!mp || !ready) return;
+    if (holder.trim().length < 3) return setPayError("Informe o nome como está no cartão.");
+    if (doc.length !== 11) return setPayError("Informe o CPF do titular do cartão.");
+    if (!method) return setPayError("Confira o número do cartão.");
+
+    setSubmitting(true);
+    try {
+      const token = await mp.fields.createCardToken({
+        cardholderName: holder.trim(),
+        identificationType: "CPF",
+        identificationNumber: doc,
+      });
+      if (!token?.id) throw new Error("token");
+      const res = await payOrderWithCard(order.id, {
+        token: token.id,
+        payment_method_id: method.id,
+        issuer_id: method.issuerId,
+        installments,
+        payer: { email: order.email, identification: { type: "CPF", number: doc } },
+      });
+      if (!res.ok) {
+        setPayError(res.error);
+        setSubmitting(false);
+        return;
+      }
+      if (res.status === "approved") onApproved();
+      else onPending();
+    } catch (err) {
+      console.error("Erro ao pagar com cartão", err);
+      setPayError("Confira os dados do cartão (número, validade e código de segurança) e tente de novo.");
+      setSubmitting(false);
+    }
+  }
 
   if (!publicKey) {
     return (
       <p className="py-6 text-sm text-destructive">
-        Pagamento com cartão indisponível no momento. Use o boleto ou tente mais tarde.
+        Pagamento com cartão indisponível no momento. Use o Pix ou tente mais tarde.
       </p>
     );
   }
-  if (error) return <p className="py-6 text-sm text-destructive">{error}</p>;
+  if (loadError) return <p className="py-6 text-sm text-destructive">{loadError}</p>;
+
+  const fieldBox =
+    "h-11 rounded-md border border-input bg-white px-3 transition-colors focus-within:border-[color:var(--liv-brown)] focus-within:ring-2 focus-within:ring-[color:var(--liv-brown)]/15";
 
   return (
-    <div className="space-y-3">
-      <InstallmentsInfo
-        total={order.total}
-        maxInstallments={maxInstallments}
-        interestFree={interestFreeInstallments}
-      />
+    <form onSubmit={submit} className="space-y-4">
+      <div className="space-y-1.5">
+        <label htmlFor={`${id}-installments`} className="text-sm font-medium">
+          Parcelas
+        </label>
+        <select
+          id={`${id}-installments`}
+          value={installments}
+          onChange={(e) => setInstallments(Number(e.target.value))}
+          className="h-11 w-full rounded-md border border-input bg-white px-3 text-base"
+        >
+          {options.map((o) => (
+            <option key={o.n} value={o.n}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+        {!payerCosts && maxInstallments > 1 && (
+          <p className="text-xs text-muted-foreground">
+            Escolha agora; ao digitar o cartão mostramos o valor exato de cada parcela.
+          </p>
+        )}
+      </div>
+
+      <div className="space-y-1.5">
+        <span className="text-sm font-medium">Número do cartão</span>
+        <div id={`${id}-number`} className={fieldBox} />
+      </div>
+
+      <div className="grid grid-cols-2 gap-3">
+        <div className="space-y-1.5">
+          <span className="text-sm font-medium">Validade</span>
+          <div id={`${id}-exp`} className={fieldBox} />
+        </div>
+        <div className="space-y-1.5">
+          <span className="text-sm font-medium">Código de segurança</span>
+          <div id={`${id}-cvv`} className={fieldBox} />
+        </div>
+      </div>
+
+      <div className="space-y-1.5">
+        <label htmlFor={`${id}-holder`} className="text-sm font-medium">
+          Nome impresso no cartão
+        </label>
+        <input
+          id={`${id}-holder`}
+          value={holder}
+          onChange={(e) => setHolder(e.target.value)}
+          autoComplete="cc-name"
+          placeholder="Como está no cartão"
+          className="h-11 w-full rounded-md border border-input bg-white px-3 text-base outline-none focus:border-[color:var(--liv-brown)] focus:ring-2 focus:ring-[color:var(--liv-brown)]/15"
+        />
+      </div>
+
+      <div className="space-y-1.5">
+        <label htmlFor={`${id}-cpf`} className="text-sm font-medium">
+          CPF do titular
+        </label>
+        <input
+          id={`${id}-cpf`}
+          value={cpf}
+          onChange={(e) => setCpf(e.target.value)}
+          inputMode="numeric"
+          placeholder="000.000.000-00"
+          className="h-11 w-full rounded-md border border-input bg-white px-3 text-base outline-none focus:border-[color:var(--liv-brown)] focus:ring-2 focus:ring-[color:var(--liv-brown)]/15"
+        />
+      </div>
+
       {payError && (
         <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">
           {payError}
         </p>
       )}
-      {!ready && (
-        <div className="flex items-center justify-center gap-2 py-12 text-sm text-muted-foreground">
-          <Loader2 className="size-5 animate-spin text-[color:var(--liv-brown)]" /> Carregando pagamento seguro...
-        </div>
-      )}
-      <div id={containerId} />
-    </div>
+
+      <Button type="submit" size="lg" className="h-12 w-full text-base" disabled={!ready || submitting}>
+        {submitting ? (
+          <>
+            <Loader2 className="size-4 animate-spin" /> Processando...
+          </>
+        ) : !ready ? (
+          <>
+            <Loader2 className="size-4 animate-spin" /> Carregando pagamento seguro...
+          </>
+        ) : (
+          <>
+            <ShieldCheck className="size-4" /> Pagar {installments > 1 ? `${installments}x · ` : ""}
+            {formatBRL(payTotal)}
+          </>
+        )}
+      </Button>
+    </form>
   );
 }

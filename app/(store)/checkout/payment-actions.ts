@@ -15,6 +15,8 @@ import { cardInstallmentsCap } from "@/lib/store-settings";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PIX_MINUTES = 30;
+/** Boleto desligado por enquanto (a loja aceita Pix e cartão). Mude para true para reativar. */
+const BOLETO_ENABLED = false;
 
 export interface PixData {
   qrCode: string;
@@ -337,6 +339,7 @@ export async function payOrderWithCard(
 // ---------------------------------------------------------------- Boleto
 
 export async function payOrderWithBoleto(orderId: string): Promise<PaymentActionResult> {
+  if (!BOLETO_ENABLED) return { ok: false, error: "Pagamento por boleto indisponível no momento." };
   const loaded = await loadOrder(orderId);
   if (!loaded) return { ok: false, error: "Pedido não encontrado." };
   const { order, supabase } = loaded;

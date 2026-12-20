@@ -8,8 +8,7 @@ export default function CheckoutPendingPage() {
       <Clock className="size-14 text-[color:var(--liv-tan)]" strokeWidth={1.25} />
       <h1 className="font-heading text-3xl">Pagamento em análise</h1>
       <p className="text-sm text-muted-foreground">
-        Assim que o Mercado Pago confirmar o pagamento (ex: boleto ou Pix),
-        avisaremos por e-mail e seu pedido entrará em preparação.
+        O cartão está em análise pelo banco. Assim que o pagamento for confirmado, seu pedido entra em preparação.
       </p>
       <Button asChild className="mt-4">
         <Link href="/produtos">Continuar comprando</Link>
