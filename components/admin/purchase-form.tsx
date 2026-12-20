@@ -144,7 +144,7 @@ export function PurchaseForm({
         </div>
 
         <div className="rounded-lg border border-border bg-background p-6">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="font-heading text-lg">Itens da compra</h2>
             <Button
               type="button"

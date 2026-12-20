@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils";
 import { MANUAL_PAYMENT_METHODS, type ManualPaymentMethod } from "@/lib/order-board";
 import type { PosProduct, PosVariant } from "@/lib/data/orders";
 import type { ManualOrderInput } from "@/lib/validations/manual-order";
+import { DEFAULT_CITY, DELIVERY_CITIES, DELIVERY_STATE, PHONE_EXAMPLE } from "@/lib/delivery-area";
 
 interface CartLine {
   variantId: string;
@@ -32,11 +33,11 @@ const EMPTY_ADDRESS = {
   number: "",
   complement: "",
   neighborhood: "",
-  city: "",
-  state: "",
+  city: DEFAULT_CITY as string,
+  state: DELIVERY_STATE as string,
 };
 
-const selectClass = "flex h-9 w-full rounded-md border border-input bg-background px-3 text-sm";
+const selectClass = "flex h-9 w-full rounded-md border border-input bg-background px-3 text-base md:text-sm";
 
 function toNumber(value: string) {
   const n = Number(value.replace(",", "."));
@@ -191,7 +192,7 @@ export function ManualOrderDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         showCloseButton={false}
-        className="flex h-[92vh] w-[96vw] max-w-[1280px] flex-col gap-0 overflow-hidden p-0 sm:max-w-[1280px]"
+        className="flex h-[100dvh] w-screen max-w-none flex-col gap-0 overflow-hidden rounded-none p-0 sm:h-[92vh] sm:w-[96vw] sm:max-w-[1280px] sm:rounded-xl"
       >
         <header className="flex items-center justify-between border-b border-border px-5 py-3">
           <div>
@@ -205,9 +206,9 @@ export function ManualOrderDialog({
           </Button>
         </header>
 
-        <div className="grid min-h-0 flex-1 grid-cols-1 md:grid-cols-[1fr_400px]">
+        <div className="min-h-0 flex-1 overflow-y-auto md:grid md:grid-cols-[1fr_400px] md:overflow-hidden">
           {/* catálogo */}
-          <section className="relative flex min-h-0 flex-col border-r border-border bg-muted/30">
+          <section className="relative flex flex-col border-b border-border bg-muted/30 md:min-h-0 md:border-r md:border-b-0">
             <div className="border-b border-border p-3">
               <div className="relative">
                 <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -220,7 +221,7 @@ export function ManualOrderDialog({
                 />
               </div>
             </div>
-            <div className="min-h-0 flex-1 overflow-y-auto p-3">
+            <div className="max-h-[55vh] overflow-y-auto p-3 md:max-h-none md:min-h-0 md:flex-1">
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
                 {filtered.map((p) => (
                   <button
@@ -262,8 +263,8 @@ export function ManualOrderDialog({
           </section>
 
           {/* venda */}
-          <section className="flex min-h-0 flex-col bg-background">
-            <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-4">
+          <section className="flex flex-col bg-background md:min-h-0">
+            <div className="space-y-5 p-4 md:min-h-0 md:flex-1 md:overflow-y-auto">
               <div>
                 <h3 className="mb-2 flex items-center gap-2 font-heading">
                   <ShoppingCart className="size-4" /> Carrinho
@@ -324,7 +325,7 @@ export function ManualOrderDialog({
                               inputMode="decimal"
                               value={l.unitPrice}
                               onChange={(e) => updateLine(l.variantId, { unitPrice: e.target.value })}
-                              className="h-7 w-20 px-2 text-sm"
+                              className="h-8 w-20 px-2 text-base md:h-7 md:text-sm"
                               aria-label="Preço unitário"
                             />
                             <span className="ml-auto text-sm font-medium tabular-nums">
@@ -345,7 +346,7 @@ export function ManualOrderDialog({
                 <h3 className="font-heading">Cliente</h3>
                 <Input placeholder="Nome do cliente *" value={customerName} onChange={(e) => setCustomerName(e.target.value)} />
                 <div className="grid grid-cols-2 gap-2">
-                  <Input inputMode="numeric" placeholder="Telefone (DDD)" value={phone} onChange={(e) => setPhone(e.target.value)} />
+                  <Input inputMode="numeric" placeholder={`Telefone (${PHONE_EXAMPLE})`} value={phone} onChange={(e) => setPhone(e.target.value)} />
                   <Input type="email" placeholder="E-mail" value={email} onChange={(e) => setEmail(e.target.value)} />
                 </div>
               </div>
@@ -358,13 +359,24 @@ export function ManualOrderDialog({
                 </div>
                 {!pickup && (
                   <div className="grid grid-cols-6 gap-2">
-                    <Input placeholder="CEP" value={address.cep} onChange={(e) => setAddress({ ...address, cep: e.target.value })} className="col-span-2" />
+                    <Input placeholder="66000-000" value={address.cep} onChange={(e) => setAddress({ ...address, cep: e.target.value })} className="col-span-2" />
                     <Input placeholder="Rua" value={address.street} onChange={(e) => setAddress({ ...address, street: e.target.value })} className="col-span-4" />
                     <Input placeholder="Nº" value={address.number} onChange={(e) => setAddress({ ...address, number: e.target.value })} className="col-span-2" />
                     <Input placeholder="Complemento" value={address.complement} onChange={(e) => setAddress({ ...address, complement: e.target.value })} className="col-span-4" />
                     <Input placeholder="Bairro" value={address.neighborhood} onChange={(e) => setAddress({ ...address, neighborhood: e.target.value })} className="col-span-3" />
-                    <Input placeholder="Cidade" value={address.city} onChange={(e) => setAddress({ ...address, city: e.target.value })} className="col-span-2" />
-                    <Input placeholder="UF" maxLength={2} value={address.state} onChange={(e) => setAddress({ ...address, state: e.target.value })} />
+                    <select
+                      value={address.city}
+                      onChange={(e) => setAddress({ ...address, city: e.target.value })}
+                      className={cn(selectClass, "col-span-2")}
+                      aria-label="Cidade"
+                    >
+                      {DELIVERY_CITIES.map((c) => (
+                        <option key={c} value={c}>
+                          {c}
+                        </option>
+                      ))}
+                    </select>
+                    <Input value={address.state} readOnly aria-label="UF" className="bg-muted/40" />
                   </div>
                 )}
                 <div className="grid grid-cols-2 gap-2">
@@ -413,7 +425,7 @@ export function ManualOrderDialog({
               </div>
             </div>
 
-            <footer className="space-y-3 border-t border-border bg-muted/40 p-4">
+            <footer className="sticky bottom-0 space-y-3 border-t border-border bg-muted p-4 md:static md:bg-muted/40">
               <div className="space-y-0.5 text-sm">
                 <div className="flex justify-between text-muted-foreground">
                   <span>Subtotal</span>
@@ -494,13 +506,13 @@ function VariantPicker({
   const blocked = !variant || (requireStock && variant.stock < qty);
 
   return (
-    <div className="absolute inset-0 z-10 flex items-center justify-center bg-black/30 p-4" onClick={onClose}>
+    <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/30 p-0 sm:items-center sm:p-4 md:absolute md:z-10" onClick={onClose}>
       <div
-        className="w-full max-w-lg overflow-hidden rounded-xl bg-background shadow-xl"
+        className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-t-xl bg-background shadow-xl sm:rounded-xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex gap-4 p-4">
-          <Thumb src={imageFor(product, color)} alt={product.name} className="size-32 shrink-0 rounded-lg" />
+          <Thumb src={imageFor(product, color)} alt={product.name} className="size-24 shrink-0 rounded-lg sm:size-32" />
           <div className="min-w-0 flex-1 space-y-1">
             <div className="flex items-start justify-between gap-2">
               <p className="font-heading text-lg leading-tight">{product.name}</p>

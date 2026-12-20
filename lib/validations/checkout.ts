@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { DELIVERY_AREA_LABEL, DELIVERY_STATE, deliveryCity } from "@/lib/delivery-area";
 
 /** Confere os dígitos verificadores do CPF (aceita com ou sem pontuação). */
 export function isValidCpf(value: string): boolean {
@@ -23,8 +24,15 @@ export const shippingAddressSchema = z.object({
   number: z.string().min(1, "Informe o número"),
   complement: z.string().optional(),
   neighborhood: z.string().min(2, "Informe o bairro"),
-  city: z.string().min(2, "Informe a cidade"),
-  state: z.string().length(2, "UF inválida"),
+  city: z
+    .string()
+    .min(2, "Informe a cidade")
+    .refine((c) => deliveryCity(c) !== null, `Por enquanto entregamos só em ${DELIVERY_AREA_LABEL}`)
+    .transform((c) => deliveryCity(c) ?? c),
+  state: z
+    .string()
+    .transform((s) => s.trim().toUpperCase())
+    .refine((s: string): boolean => s === (DELIVERY_STATE as string), `Por enquanto entregamos só em ${DELIVERY_AREA_LABEL}`),
 });
 
 export const checkoutSchema = z.object({

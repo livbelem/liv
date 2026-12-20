@@ -156,7 +156,7 @@ export function PaymentSettingsForm({
               id="max-inst"
               value={maxInstallments}
               onChange={(e) => setMaxInstallments(e.target.value)}
-              className="flex h-9 w-28 rounded-md border border-input bg-background px-3 text-sm"
+              className="flex h-9 w-28 rounded-md border border-input bg-background px-3 text-base md:text-sm"
             >
               {Array.from({ length: MAX_INSTALLMENTS }, (_, i) => i + 1).map((n) => (
                 <option key={n} value={n}>
@@ -193,7 +193,7 @@ export function PaymentSettingsForm({
                     id={`inst-${rule.key}`}
                     value={rule.installments}
                     onChange={(e) => updateRule(rule.key, "installments", e.target.value)}
-                    className="flex h-9 w-28 rounded-md border border-input bg-background px-3 text-sm"
+                    className="flex h-9 w-28 rounded-md border border-input bg-background px-3 text-base md:text-sm"
                   >
                     {Array.from({ length: MAX_INSTALLMENTS - 1 }, (_, i) => i + 2).map((n) => (
                       <option key={n} value={n}>

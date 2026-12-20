@@ -12,9 +12,9 @@ export default async function AdminDashboardLayout({
     : null;
 
   return (
-    <div className="flex min-h-screen bg-muted/30">
+    <div className="flex min-h-screen flex-col bg-muted/30 lg:flex-row">
       <AdminSidebar email={user?.email} />
-      <main className="flex-1 overflow-x-hidden px-6 py-8 sm:px-10">
+      <main className="min-w-0 flex-1 overflow-x-hidden px-4 py-6 sm:px-6 sm:py-8 lg:px-10">
         {!isSupabaseConfigured() && (
           <div className="mb-6 rounded-lg border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive">
             O banco de dados não está configurado neste ambiente: o painel está sem login e

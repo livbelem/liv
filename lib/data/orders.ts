@@ -33,21 +33,44 @@ export async function getOrderById(
   return data;
 }
 
-export type BoardOrder = Order & { items: OrderItem[] };
+export type BoardOrderItem = OrderItem & {
+  /** foto do produto (da cor comprada, quando houver) */
+  image: string | null;
+};
+export type BoardOrder = Order & { items: BoardOrderItem[] };
 
-/** Pedidos com itens para o quadro (Painel → Pedidos) e a hora da leitura. */
+type RawBoardOrder = Order & {
+  items: (OrderItem & {
+    variant: {
+      product: { images: { url: string; position: number; color_name: string | null }[] } | null;
+    } | null;
+  })[];
+};
+
+/** Pedidos com itens (e a foto de cada item) para o quadro, e a hora da leitura. */
 export async function getOrdersWithItems(): Promise<{ orders: BoardOrder[]; fetchedAt: number }> {
   const fetchedAt = Date.now();
   if (!isSupabaseConfigured()) return { orders: [], fetchedAt };
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("orders")
-    .select("*, items:order_items(*)")
+    .select(
+      "*, items:order_items(*, variant:product_variants(product:products(images:product_images(url, position, color_name))))"
+    )
     .order("created_at", { ascending: false })
     .limit(500)
-    .returns<BoardOrder[]>();
+    .returns<RawBoardOrder[]>();
   if (error) throw error;
-  return { orders: data ?? [], fetchedAt };
+  const orders = (data ?? []).map(({ items, ...order }) => ({
+    ...order,
+    items: items.map(({ variant, ...item }) => {
+      const images = [...(variant?.product?.images ?? [])].sort((a, b) => a.position - b.position);
+      const image =
+        images.find((img) => img.color_name === item.color_name)?.url ?? images[0]?.url ?? null;
+      return { ...item, image };
+    }),
+  }));
+  return { orders, fetchedAt };
 }
 
 export interface PosVariant {

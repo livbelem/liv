@@ -36,7 +36,7 @@ export function ProductDetail({ product }: { product: ProductWithRelations }) {
 
   return (
     <div className="grid grid-cols-1 gap-10 lg:grid-cols-2">
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <div className="min-w-0">
         <ProductGallery
           productSlug={product.slug}
           productName={product.name}

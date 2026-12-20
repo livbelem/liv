@@ -23,12 +23,13 @@ import { formatPercent } from "@/components/store/payment-hints";
 import { cn } from "@/lib/utils";
 import { checkoutSchema, type CheckoutInput } from "@/lib/validations/checkout";
 import { createOrder, getPixAvailability } from "./actions";
-
-const UFS = [
-  "AC", "AL", "AP", "AM", "BA", "CE", "DF", "ES", "GO", "MA", "MT", "MS",
-  "MG", "PA", "PB", "PR", "PE", "PI", "RJ", "RN", "RS", "RO", "RR", "SC",
-  "SP", "SE", "TO",
-];
+import {
+  DEFAULT_CITY,
+  DELIVERY_AREA_LABEL,
+  DELIVERY_CITIES,
+  DELIVERY_STATE,
+  PHONE_EXAMPLE,
+} from "@/lib/delivery-area";
 
 export default function CheckoutPage() {
   const router = useRouter();
@@ -53,8 +54,8 @@ export default function CheckoutPage() {
         number: "",
         complement: "",
         neighborhood: "",
-        city: "",
-        state: "",
+        city: DEFAULT_CITY,
+        state: DELIVERY_STATE,
       },
     },
   });
@@ -191,7 +192,7 @@ export default function CheckoutPage() {
                     <FormItem>
                       <FormLabel>Telefone (DDD + número)</FormLabel>
                       <FormControl>
-                        <Input placeholder="11999999999" {...field} />
+                        <Input inputMode="numeric" placeholder={PHONE_EXAMPLE} {...field} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -215,6 +216,9 @@ export default function CheckoutPage() {
 
             <section className="space-y-4">
               <h2 className="font-heading text-lg">Endereço de entrega</h2>
+              <p className="text-xs text-muted-foreground">
+                Por enquanto entregamos em {DELIVERY_AREA_LABEL}.
+              </p>
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <FormField
                   control={form.control}
@@ -223,7 +227,7 @@ export default function CheckoutPage() {
                     <FormItem>
                       <FormLabel>CEP</FormLabel>
                       <FormControl>
-                        <Input placeholder="00000-000" {...field} />
+                        <Input inputMode="numeric" placeholder="66000-000" {...field} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -277,7 +281,7 @@ export default function CheckoutPage() {
                     <FormItem>
                       <FormLabel>Bairro</FormLabel>
                       <FormControl>
-                        <Input placeholder="Centro" {...field} />
+                        <Input placeholder="Umarizal" {...field} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -292,7 +296,16 @@ export default function CheckoutPage() {
                     <FormItem className="sm:col-span-2">
                       <FormLabel>Cidade</FormLabel>
                       <FormControl>
-                        <Input placeholder="São Paulo" {...field} />
+                        <select
+                          {...field}
+                          className="flex h-9 w-full rounded-md border border-input bg-background px-3 text-base md:text-sm"
+                        >
+                          {DELIVERY_CITIES.map((c) => (
+                            <option key={c} value={c}>
+                              {c}
+                            </option>
+                          ))}
+                        </select>
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -307,14 +320,9 @@ export default function CheckoutPage() {
                       <FormControl>
                         <select
                           {...field}
-                          className="flex h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+                          className="flex h-9 w-full rounded-md border border-input bg-background px-3 text-base md:text-sm"
                         >
-                          <option value="">--</option>
-                          {UFS.map((uf) => (
-                            <option key={uf} value={uf}>
-                              {uf}
-                            </option>
-                          ))}
+                          <option value={DELIVERY_STATE}>{DELIVERY_STATE}</option>
                         </select>
                       </FormControl>
                       <FormMessage />

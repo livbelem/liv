@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { ExternalLink, MessageCircle, Wallet } from "lucide-react";
+import { ExternalLink, ImageOff, MessageCircle, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { OrderStatusBadge, PaymentStatusBadge } from "@/components/admin/status-badge";
@@ -35,7 +35,7 @@ export function OrderDetailDialog({
 }) {
   return (
     <Dialog open={!!order} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
+      <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-3xl">
         {order && <OrderDetail order={order} />}
       </DialogContent>
     </Dialog>
@@ -76,8 +76,21 @@ function OrderDetail({ order }: { order: BoardOrder }) {
           <h3 className="border-b border-border px-4 py-3 font-heading">Itens</h3>
           <ul className="divide-y divide-border">
             {order.items.map((item) => (
-              <li key={item.id} className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
-                <div>
+              <li key={item.id} className="flex items-center gap-3 px-4 py-3 text-sm">
+                {item.image ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={item.image}
+                    alt={item.product_name}
+                    loading="lazy"
+                    className="size-14 shrink-0 rounded-md border border-border object-cover"
+                  />
+                ) : (
+                  <div className="flex size-14 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
+                    <ImageOff className="size-4" />
+                  </div>
+                )}
+                <div className="min-w-0 flex-1">
                   <p className="font-medium">{item.product_name}</p>
                   <p className="text-xs text-muted-foreground">
                     {item.size} · {item.color_name} · {item.quantity}x {formatBRL(Number(item.unit_price))}
@@ -190,7 +203,7 @@ function RegisterPayment({ orderId }: { orderId: string }) {
       <select
         value={method}
         onChange={(e) => setMethod(e.target.value as ManualPaymentMethod)}
-        className="h-8 rounded-md border border-input bg-background px-2 text-sm"
+        className="h-8 rounded-md border border-input bg-background px-2 text-base md:text-sm"
       >
         {MANUAL_PAYMENT_METHODS.map((m) => (
           <option key={m.value} value={m.value}>

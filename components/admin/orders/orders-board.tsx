@@ -108,14 +108,14 @@ export function OrdersBoard({
             Arraste os cards entre as colunas para atualizar o status. Clique para ver os detalhes.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative">
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+          <div className="relative w-full sm:w-auto">
             <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Buscar nº, cliente, e-mail, telefone"
-              className="h-9 w-72 pl-8"
+              className="h-9 w-full pl-8 sm:w-72"
             />
           </div>
           <Button onClick={() => setManualOpen(true)} className="h-9">
@@ -124,8 +124,8 @@ export function OrdersBoard({
         </div>
       </div>
 
-      <div className="-mx-6 overflow-x-auto px-6 pb-4 sm:-mx-10 sm:px-10">
-        <div className="flex min-w-max gap-4">
+      <div className="-mx-4 overflow-x-auto px-4 pb-4 sm:-mx-6 sm:px-6 lg:-mx-10 lg:px-10">
+        <div className="flex min-w-max snap-x snap-mandatory gap-3 sm:gap-4 sm:snap-none">
           {BOARD_COLUMNS.map((col) => {
             const list = byColumn.get(col.id) ?? [];
             const sum = list.reduce((s, o) => s + Number(o.total), 0);
@@ -149,7 +149,7 @@ export function OrdersBoard({
                   if (id) void moveTo(id, col);
                 }}
                 className={cn(
-                  "flex w-72 shrink-0 flex-col rounded-xl border border-border bg-muted/40 transition-colors",
+                  "flex w-[85vw] max-w-72 shrink-0 snap-start flex-col sm:w-72 rounded-xl border border-border bg-muted/40 transition-colors",
                   overColumn === col.id &&
                     (allowed
                       ? "border-[color:var(--liv-brown)] bg-[color:var(--liv-cream)]/60"
@@ -250,7 +250,26 @@ function OrderCard({
         <span className="text-sm font-medium">#{order.order_number}</span>
         <span className="text-sm font-medium tabular-nums">{formatBRL(Number(order.total))}</span>
       </div>
-      <p className="truncate text-sm">{order.customer_name}</p>
+      <div className="flex items-center gap-2">
+        {order.items.some((i) => i.image) && (
+          <div className="flex -space-x-2">
+            {order.items
+              .filter((i) => i.image)
+              .slice(0, 3)
+              .map((i) => (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  key={i.id}
+                  src={i.image!}
+                  alt=""
+                  loading="lazy"
+                  className="size-8 rounded-md border-2 border-background object-cover"
+                />
+              ))}
+          </div>
+        )}
+        <p className="min-w-0 truncate text-sm">{order.customer_name}</p>
+      </div>
       <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
         <ShoppingBag className="size-3.5" />
         {itemsCount} {itemsCount === 1 ? "item" : "itens"}

@@ -16,7 +16,7 @@ export function KpiCard({
 }) {
   return (
     <div className="rounded-lg border border-border bg-background p-5">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-muted-foreground">{label}</p>
         <Icon
           className={cn("size-4", accent ? "text-accent" : "text-muted-foreground")}

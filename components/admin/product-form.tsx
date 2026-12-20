@@ -288,7 +288,7 @@ export function ProductForm({
         </div>
 
         <div className="space-y-1.5">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <Label>Categoria</Label>
             <button
               type="button"
@@ -392,7 +392,7 @@ export function ProductForm({
       </section>
 
       <section className="rounded-lg border border-border bg-background p-6">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="font-heading text-lg">Cores do produto</h2>
             <p className="mt-1 text-sm text-muted-foreground">

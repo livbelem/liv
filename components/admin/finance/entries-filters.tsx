@@ -61,7 +61,7 @@ export function EntriesFilters({ kind }: { kind: FinancialKind }) {
             setStatus(e.target.value);
             apply({ status: e.target.value, from, to, q });
           }}
-          className="flex h-9 w-44 rounded-md border border-input bg-background px-3 text-sm"
+          className="flex h-9 w-44 rounded-md border border-input bg-background px-3 text-base md:text-sm"
         >
           {STATUS_OPTIONS.map((o) => (
             <option key={o.value} value={o.value}>
